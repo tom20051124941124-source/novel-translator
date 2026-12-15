@@ -1295,6 +1295,27 @@ async function loadRankPage(){
   st.className = "status";
   $("loadRank").disabled = true;
   try{
+    // 排行榜優先讀同網站 ranking.json（GitHub 每日自動更新，不受跨網域限制）
+    if(rankState.mode === "rank"){
+      try{
+        if(!window._rankingJson){
+          const r = await fetch("ranking.json", { cache: "no-cache" });
+          if(r.ok) window._rankingJson = await r.json();
+        }
+        const data = window._rankingJson && window._rankingJson.orders[rankState.order];
+        if(data && data.list.length){
+          const list = data.list.slice((rankState.page-1)*20, rankState.page*20);
+          if(list.length){
+            rankState.total = data.list.length;
+            renderRanking(list, false);
+            st.textContent = `✅ ${label}第 ${rankState.page} 頁（顯示前 ${data.list.length} 名，${window._rankingJson.updated} 更新）。`;
+            updateRankPager();
+            $("ranking").scrollIntoView({ behavior: "smooth" });
+            return;
+          }
+        }
+      }catch(e){}
+    }
     const { list, total } = await fetchRankingApi(rankState.order, rankState.page, rankState.word);
     if(!list.length) throw new Error("empty");
     rankState.total = total;
