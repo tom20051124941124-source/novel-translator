@@ -159,7 +159,7 @@
       <button id="translateBtn">開始翻譯（全部）</button>
       <button id="batchBtn" class="ghost">只翻下一批（分次翻譯）</button>
       <button id="cancelBtn" class="ghost" disabled>取消</button>
-      <span class="hint">長文會自動切段逐段翻譯，避免超過模型輸出上限。</span>
+      <span class="hint">長文會自動切小段逐段翻譯（避開免費額度限流），避免超過模型輸出上限。</span>
     </div>
     <progress id="prog" value="0" max="100"></progress>
     <div class="status" id="transStatus"></div>
@@ -362,7 +362,7 @@ $("fetchBtn").onclick = async ()=>{
 function splitParas(text){
   return text.split(/\n\s*\n|\n/).map(s=>s.trim()).filter(Boolean);
 }
-function chunkParas(paras, maxChars=1800){
+function chunkParas(paras, maxChars=900){
   const chunks = []; let cur = [];
   for(const p of paras){
     if(cur.join("\n\n").length + p.length > maxChars && cur.length){
@@ -404,7 +404,7 @@ async function callOpenAI(prompt, text, signal){
     body: JSON.stringify(Object.assign({
       model: $("model").value.trim(),
       temperature: 0.3,
-      max_completion_tokens: 8192,
+      max_completion_tokens: Math.min(3000, Math.max(1200, text.length * 2)),
       messages:[ {role:"system", content:prompt}, {role:"user", content:text} ]
     }, $("model").value.includes("gpt-oss")
         ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}))});
@@ -417,6 +417,22 @@ async function callOpenAI(prompt, text, signal){
   return out.trim();
 }
 
+
+/* 限流（429）自動等待重試，最多 4 次 */
+async function withRetry(fn){
+  for(let attempt = 0; ; attempt++){
+    try{ return await fn(); }
+    catch(e){
+      const m = /try again in ([\d.]+)s/i.exec(e.message || "");
+      const isRate = /rate limit|429|quota/i.test(e.message || "");
+      if(!isRate || attempt >= 4) throw e;
+      const wait = m ? Math.ceil(parseFloat(m[1]) * 1000) + 500 : 5000 * (attempt + 1);
+      $("transStatus").textContent = `⏳ 免費額度限流中，${Math.ceil(wait/1000)} 秒後自動重試（第 ${attempt+1} 次）…`;
+      $("transStatus").className = "status";
+      await new Promise(r=>setTimeout(r, wait));
+    }
+  }
+}
 /* ---------- 顯示結果 ---------- */
 let lastResult = []; // [{ja, zh}]
 function highlightGloss(zh){
@@ -470,7 +486,7 @@ $("translateBtn").onclick = async ()=>{
       st.textContent = `翻譯中… 第 ${done+1} / ${chunks.length} 段`;
       st.className = "status";
       const call = engine === "gemini" ? callGemini : callOpenAI;
-      const out = await call(prompt, chunk.join("\n\n"), aborter.signal);
+      const out = await withRetry(()=>call(prompt, chunk.join("\n\n"), aborter.signal));
       const zhParas = splitParas(out);
       chunk.forEach((ja,i)=> lastResult.push({ ja, zh: zhParas[i] ?? zhParas.join("\n") }));
       done++; prog.value = Math.round(done / chunks.length * 100);
@@ -906,7 +922,7 @@ $("batchBtn").onclick = async ()=>{
   const start = workZh.findIndex(z=>!z);
   if(start === -1){ st.textContent = "✅ 全部段落都翻完了。"; st.className = "status ok"; return; }
   let end = start, chars = 0;
-  while(end < workParas.length && chars + workParas[end].length <= 1800){
+  while(end < workParas.length && chars + workParas[end].length <= 900){
     chars += workParas[end].length; end++;
   }
   if(end === start) end = start + 1;
@@ -925,7 +941,7 @@ $("batchBtn").onclick = async ()=>{
       st.textContent = `翻譯第 ${start+1}–${end} 段中…`; st.className = "status";
       const call = engine === "gemini" ? callGemini : callOpenAI;
       aborter = new AbortController();
-      const out = await call(buildPrompt(), chunk.join("\n\n"), aborter.signal);
+      const out = await withRetry(()=>call(buildPrompt(), chunk.join("\n\n"), aborter.signal));
       zhParas = splitParas(out);
     }
     chunk.forEach((_,i)=>{ workZh[start+i] = zhParas[i] ?? zhParas.join("\n"); });
