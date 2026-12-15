@@ -73,10 +73,13 @@
   #bookBar{display:flex;gap:8px;align-items:center;justify-content:space-between;
     padding:10px 14px;background:#3a2c20;color:#fdf6ea}
   #bookBar .title{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #bookPage{flex:1;writing-mode:vertical-rl;text-orientation:mixed;
-    padding:28px 34px;overflow:hidden;line-height:1.9;letter-spacing:.04em;
+  #bookSpread{flex:1;display:flex;flex-direction:row-reverse}
+  .book-leaf{flex:1;writing-mode:vertical-rl;text-orientation:mixed;
+    padding:28px 30px;overflow:hidden;line-height:1.9;letter-spacing:.04em;
     font-family:"Noto Serif TC","Songti TC",serif;color:#2b2620}
-  #bookPage p{margin:0 0 0 1.2em;text-indent:1em}
+  .book-leaf p{margin:0 0 0 1.2em;text-indent:1em}
+  #bookRight{border-left:2px solid #d8c9a8;box-shadow:inset 18px 0 24px -18px rgba(90,70,40,.45)}
+  #bookLeft{box-shadow:inset -18px 0 24px -18px rgba(90,70,40,.45)}
   #bookNav{display:flex;gap:10px;align-items:center;justify-content:center;
     padding:12px;background:#e9dfc9}
   .rank-item{display:flex;gap:10px;align-items:baseline;padding:8px 10px;
@@ -236,6 +239,7 @@
       <button class="ghost small" id="copyBtn">複製中文譯文</button>
       <button class="ghost small" id="downloadBtn">下載 .txt</button>
       <button class="small" id="bookBtn">📕 直書翻頁模式</button>
+      <label class="hint" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="highlightToggle" checked> 螢光筆標記</label>
     </div>
     <div id="paras"></div>
   </section>
@@ -264,12 +268,13 @@
   <div id="bookBar">
     <span class="title" id="bookTitle">直書翻頁模式</span>
     <span>
+      <label style="display:flex;align-items:center;gap:4px;font-size:14px"><input type="checkbox" id="bookHighlightToggle" checked> 螢光筆</label>
       <button class="ghost small" id="bookFontMinus">字體 −</button>
       <button class="ghost small" id="bookFontPlus">字體 ＋</button>
       <button class="small" id="bookClose">關閉 ✕</button>
     </span>
   </div>
-  <div id="bookPage"></div>
+  <div id="bookSpread"><div class="book-leaf" id="bookRight"></div><div class="book-leaf" id="bookLeft"></div></div>
   <div id="bookNav">
     <button id="bookNext">← 下一頁</button>
     <span id="bookInfo" class="hint"></span>
@@ -507,8 +512,10 @@ async function withRetry(fn){
 }
 /* ---------- 顯示結果 ---------- */
 let lastResult = []; // [{ja, zh}]
+let highlightOn = localStorage.getItem("nt_highlight") !== "off";
 function highlightGloss(zh){
   let html = zh.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  if(!highlightOn) return html;
   for(const [, term] of glossRows()){
     if(term) html = html.split(term).join(`<mark>${term}</mark>`);
   }
@@ -1128,8 +1135,8 @@ function saveDraft(){
 let bookPages = [], bookIndex = 0, bookSize = 19;
 function paginateBook(){
   const paras = lastResult.map(r=>r.zh).filter(z=>z && z !== "（尚未翻譯）");
-  const w = Math.min(window.innerWidth, 1100), h = window.innerHeight - 170;
-  const cols = Math.max(4, Math.floor((w - 68) / (bookSize * 1.95)));
+  const w = Math.min(window.innerWidth, 1400) / 2, h = window.innerHeight - 170;
+  const cols = Math.max(3, Math.floor((w - 60) / (bookSize * 1.95)));
   const perCol = Math.max(8, Math.floor((h - 56) / (bookSize * 1.95)));
   const capacity = Math.floor(cols * perCol * 0.82);
   bookPages = [];
@@ -1157,14 +1164,31 @@ function paginateBook(){
   if(!bookPages.length) bookPages = [["（還沒有譯文，先完成翻譯再進入直書模式）"]];
 }
 function renderBook(){
-  const page = bookPages[bookIndex] || [];
-  $("bookPage").style.fontSize = bookSize + "px";
-  $("bookPage").innerHTML = page.map(t=>
-    `<p>${highlightGloss(t)}</p>`).join("");
-  $("bookInfo").textContent = `第 ${bookIndex+1} / ${bookPages.length} 頁`;
-  $("bookNext").disabled = bookIndex >= bookPages.length - 1;
+  const right = bookPages[bookIndex] || [];
+  const left = bookPages[bookIndex + 1] || [];
+  for(const [el, page] of [[$("bookRight"), right], [$("bookLeft"), left]]){
+    el.style.fontSize = bookSize + "px";
+    el.innerHTML = page.map(t=>`<p>${highlightGloss(t)}</p>`).join("");
+  }
+  const last = Math.min(bookIndex + 2, bookPages.length);
+  $("bookInfo").textContent = `第 ${bookIndex+1}–${last} / ${bookPages.length} 頁`;
+  $("bookNext").disabled = bookIndex + 2 >= bookPages.length;
   $("bookPrev").disabled = bookIndex <= 0;
 }
+function syncHighlightToggles(){
+  $("highlightToggle").checked = highlightOn;
+  $("bookHighlightToggle").checked = highlightOn;
+}
+function setHighlight(on){
+  highlightOn = on;
+  localStorage.setItem("nt_highlight", on ? "on" : "off");
+  syncHighlightToggles();
+  render();
+  if($("bookMode").classList.contains("open")) renderBook();
+}
+$("highlightToggle").onchange = e=>setHighlight(e.target.checked);
+$("bookHighlightToggle").onchange = e=>setHighlight(e.target.checked);
+syncHighlightToggles();
 $("bookBtn").onclick = ()=>{
   if(!lastResult.some(r=>r.zh && r.zh !== "（尚未翻譯）")){
     alert("還沒有譯文，先完成翻譯再進入直書翻頁模式。"); return;
@@ -1174,12 +1198,12 @@ $("bookBtn").onclick = ()=>{
   paginateBook(); bookIndex = 0; renderBook();
 };
 $("bookClose").onclick = ()=>$("bookMode").classList.remove("open");
-$("bookNext").onclick = ()=>{ if(bookIndex < bookPages.length-1){ bookIndex++; renderBook(); } };
-$("bookPrev").onclick = ()=>{ if(bookIndex > 0){ bookIndex--; renderBook(); } };
+$("bookNext").onclick = ()=>{ if(bookIndex + 2 < bookPages.length){ bookIndex += 2; renderBook(); } };
+$("bookPrev").onclick = ()=>{ if(bookIndex > 0){ bookIndex -= 2; renderBook(); } };
 $("bookFontPlus").onclick = ()=>{ bookSize = Math.min(28, bookSize+1); paginateBook();
-  bookIndex = Math.min(bookIndex, bookPages.length-1); renderBook(); };
+  bookIndex = Math.min(bookIndex, Math.max(0, bookPages.length - (bookPages.length % 2 ? 1 : 2))); renderBook(); };
 $("bookFontMinus").onclick = ()=>{ bookSize = Math.max(14, bookSize-1); paginateBook();
-  bookIndex = Math.min(bookIndex, bookPages.length-1); renderBook(); };
+  bookIndex = Math.min(bookIndex, Math.max(0, bookPages.length - (bookPages.length % 2 ? 1 : 2))); renderBook(); };
 document.addEventListener("keydown", e=>{
   if(!$("bookMode").classList.contains("open")) return;
   if(e.key === "ArrowLeft" || e.key === " ") $("bookNext").click();
@@ -1187,8 +1211,8 @@ document.addEventListener("keydown", e=>{
   if(e.key === "Escape") $("bookClose").click();
 });
 let touchX = null;
-$("bookPage").addEventListener("touchstart", e=>{ touchX = e.touches[0].clientX; }, {passive:true});
-$("bookPage").addEventListener("touchend", e=>{
+$("bookSpread").addEventListener("touchstart", e=>{ touchX = e.touches[0].clientX; }, {passive:true});
+$("bookSpread").addEventListener("touchend", e=>{
   if(touchX === null) return;
   const dx = e.changedTouches[0].clientX - touchX;
   if(dx < -50) $("bookNext").click();       // 左滑 = 下一頁（右到左閱讀）
