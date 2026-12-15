@@ -119,11 +119,12 @@
     <div id="candidates" style="display:none;margin-top:14px;border:1px dashed var(--accent);
          border-radius:10px;padding:12px 14px;background:#fff">
       <b>抓到的專有名詞候選</b>
-      <span class="hint">勾選要加入的，譯名可以自己改，確認後按下方按鈕加入對照表。</span>
+      <span class="hint">勾選要加入的，譯名可以自己改。沒勾選的會被記住，下次抓取自動排除。</span>
       <div id="candList" style="margin-top:8px"></div>
       <div class="row" style="margin-top:10px">
         <button id="addCandidates" class="small">加入對照表</button>
         <button id="closeCandidates" class="ghost small">取消</button>
+        <button id="resetBlacklist" class="ghost small">重置排除清單</button>
       </div>
     </div>
     <div class="status" id="extractStatus"></div>
@@ -621,7 +622,7 @@ function heuristicExtract(text){
   return [...counts.entries()]
     .map(([ja, e])=>({ ja, zh: "", n: e.n, score: e.score + (e.n >= 3 ? 1.5 : e.n === 2 ? 0.7 : 0) }))
     // 只出現一次又沒其他證據的，多半是普通詞，直接丟掉
-    .filter(c => c.score >= 1.2)
+    .filter(c => c.score >= 2)
     .sort((a,b)=>b.score-a.score)
     .slice(0, 30);
 }
@@ -632,6 +633,8 @@ async function aiExtract(text){
 - 絕對不要收普通名詞與物品：鑰匙、門、劍、盾、戒指、藥水、房間、街道、青年、少女、騎士、魔法師等一律排除，即使出現很多次。
 - 絕對不要收職業、身分、種族的泛稱（如騎士、貴族、精靈），除非它本身是某人的稱號。
 - 不確定是不是專有名詞的，不要收。寧可少收，不要誤收。
+- 以下這類一律排除：王都、城門、冒険者、魔法使い、騎士、ギルド、宿屋、酒場、市場、森、山、川、魔法、スキル、レベル、ステータス、アイテム、クエスト、モンスター、魔獣、ドラゴン（除非是某隻特定個體的名字）。
+- 只出現一次、且上下文看不出是特定人物／地點／組織／技能的，不要收。
 - 人名與地名音譯成中文；技能與稱號意譯。
 只輸出 JSON 陣列，不要任何說明。格式：[{"ja":"日文原名","zh":"建議的繁體中文譯名"}]
 最多 30 個，依重要性排序。`;
@@ -646,9 +649,15 @@ async function aiExtract(text){
     .filter(x=>!KATA_STOP.has(x.ja) && !COMMON_ZH.has(x.zh));
 }
 let candData = [];
+const BLACKLIST_KEY = "nt_gloss_blacklist";
+function loadBlacklist(){
+  try{ return new Set(JSON.parse(localStorage.getItem(BLACKLIST_KEY)) || []); }
+  catch(e){ return new Set(); }
+}
 function renderCandidates(list){
   const existing = new Set(glossRows().map(([a])=>a));
-  candData = list.filter(c=>!existing.has(c.ja));
+  const blacklist = loadBlacklist();
+  candData = list.filter(c=>!existing.has(c.ja) && !blacklist.has(c.ja));
   $("candidates").style.display = "block";
   $("candList").innerHTML = candData.length ? candData.map((c,i)=>`
     <div class="row" style="margin-bottom:6px">
@@ -690,6 +699,12 @@ $("extractBtn").onclick = async ()=>{
   }finally{ $("extractBtn").disabled = false; aborter = null; }
 };
 $("addCandidates").onclick = ()=>{
+  // 沒勾選的候選記入黑名單，下次抓取自動排除
+  const blacklist = loadBlacklist();
+  document.querySelectorAll("#candList input[type=checkbox]:not(:checked)").forEach(cb=>{
+    blacklist.add(candData[cb.dataset.i].ja);
+  });
+  localStorage.setItem(BLACKLIST_KEY, JSON.stringify([...blacklist]));
   let added = 0;
   document.querySelectorAll("#candList input[type=checkbox]:checked").forEach(cb=>{
     const i = cb.dataset.i;
@@ -709,6 +724,11 @@ $("addCandidates").onclick = ()=>{
   $("extractStatus").className = "status ok";
 };
 $("closeCandidates").onclick = ()=>{ $("candidates").style.display = "none"; };
+$("resetBlacklist").onclick = ()=>{
+  localStorage.removeItem(BLACKLIST_KEY);
+  $("extractStatus").textContent = "已重置排除清單，下次抓取會重新列出所有候選。";
+  $("extractStatus").className = "status ok";
+};
 
 
 /* ---------- 一鍵清空 + 推薦譯名 ---------- */
