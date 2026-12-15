@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>なろう小說翻譯閱讀器｜日文小說 → 繁體中文</title>
+<style>
+  :root{
+    --bg:#f6f3ec; --card:#fffdf8; --ink:#2b2620; --muted:#7a7264;
+    --accent:#8a4b2a; --accent2:#b06a3b; --line:#e3dccb; --jp:#5b5344;
+    --ok:#2e7d4f; --err:#b3382e; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.7}
+  header{background:linear-gradient(135deg,#3a2c20,#8a4b2a);color:#fdf6ea;padding:28px 20px 22px}
+  header h1{margin:0 0 6px;font-size:26px;letter-spacing:.02em}
+  header p{margin:0;opacity:.88;font-size:14.5px;max-width:860px}
+  main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 4px rgba(60,45,25,.06)}
+  .card h2{margin:0 0 12px;font-size:17px;color:var(--accent)}
+  .card h2 .step{display:inline-block;background:var(--accent);color:#fff;border-radius:50%;
+    width:24px;height:24px;line-height:24px;text-align:center;font-size:13px;margin-right:8px;vertical-align:2px}
+  label{font-size:13.5px;color:var(--muted);display:block;margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=url],select,textarea{
+    width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+    background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+  textarea{min-height:170px;resize:vertical;line-height:1.8}
+  textarea.jp{font-family:"Noto Serif JP","Hiragino Mincho ProN",serif}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:0 0 auto}
+  .grow{flex:1 1 220px}
+  button{border:0;border-radius:10px;padding:10px 18px;font:inherit;font-size:15px;cursor:pointer;
+    background:var(--accent);color:#fff;transition:background .15s}
+  button:hover{background:var(--accent2)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  button.ghost:hover{background:#f3e7da}
+  button.small{padding:6px 12px;font-size:13.5px}
+  .hint{font-size:13px;color:var(--muted)}
+  .status{font-size:14px;margin-top:10px;min-height:1.4em}
+  .status.ok{color:var(--ok)} .status.err{color:var(--err)}
+  progress{width:100%;height:10px;accent-color:var(--accent);display:none;margin-top:8px}
+  table.gloss{width:100%;border-collapse:collapse}
+  table.gloss th{text-align:left;font-size:13px;color:var(--muted);padding:4px 6px}
+  table.gloss td{padding:4px 6px}
+  table.gloss input{padding:7px 10px;font-size:14.5px}
+  .del{background:none;color:var(--err);border:1px solid #e5c4c0;padding:6px 10px}
+  .del:hover{background:#fbeae8}
+  /* 閱讀區 */
+  #reader{display:none}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .seg{display:inline-flex;border:1px solid var(--accent);border-radius:10px;overflow:hidden}
+  .seg button{background:#fff;color:var(--accent);border-radius:0;padding:8px 16px}
+  .seg button.active{background:var(--accent);color:#fff}
+  .para{border-bottom:1px dashed var(--line);padding:12px 2px}
+  .para:last-child{border-bottom:0}
+  .para .ja{color:var(--jp);font-family:"Noto Serif JP","Hiragino Mincho ProN",serif;
+    font-size:calc(var(--read-size,17px) - 1px);margin:0 0 4px}
+  .para .zh{margin:0;font-size:var(--read-size,17px)}
+  .para .zh mark{background:#f7e3c3;border-radius:3px;padding:0 2px}
+  body.mode-zh .para .ja{display:none}
+  body.mode-ja .para .zh{display:none}
+  footer{max-width:1080px;margin:0 auto;padding:0 16px 40px;color:var(--muted);font-size:13px}
+  details summary{cursor:pointer;color:var(--accent);font-size:14.5px}
+  code{background:#efe8d8;border-radius:4px;padding:1px 5px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 なろう小說翻譯閱讀器</h1>
+  <p>貼上「小説家になろう」某一話的網址或日文原文，用 AI 翻成繁體中文。
+     內建「專有名詞對照表」，人名、地名、技能名全書統一譯法，不再這章叫 A、下一章叫 B。</p>
+</header>
+
+<main>
+  <!-- 步驟 1：取得原文 -->
+  <section class="card">
+    <h2><span class="step">1</span>取得原文</h2>
+    <label for="url">小說話數網址（自動抓取，失敗時改用下方手動貼上）</label>
+    <div class="row">
+      <input class="grow" type="url" id="url" placeholder="https://ncode.syosetu.com/nXXXXXX/1/">
+      <button id="fetchBtn" class="ghost">抓取原文</button>
+    </div>
+    <label for="source">日文原文（可直接貼上，或由上方抓取填入）</label>
+    <textarea id="source" class="jp" placeholder="ここに日本語の原文を貼り付けてください…"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="sampleBtn" class="ghost small">載入範例原文（免金鑰體驗）</button>
+      <span class="hint" id="charCount"></span>
+    </div>
+    <div class="status" id="fetchStatus"></div>
+  </section>
+
+  <!-- 步驟 2：專有名詞對照表 -->
+  <section class="card">
+    <h2><span class="step">2</span>專有名詞對照表（翻譯一致性的關鍵）</h2>
+    <p class="hint" style="margin-top:0">翻譯時會把這張表一起送給 AI，要求它嚴格使用你指定的譯名。
+      修改後重新翻譯即可套用新譯法。對照表會自動存在你的瀏覽器裡。</p>
+    <table class="gloss">
+      <thead><tr><th style="width:42%">日文原名</th><th style="width:42%">指定中文譯名</th><th></th></tr></thead>
+      <tbody id="glossBody"></tbody>
+    </table>
+    <div class="row" style="margin-top:10px">
+      <button id="addGloss" class="ghost small">＋ 新增一列</button>
+      <button id="presetGloss" class="ghost small">載入範例對照表</button>
+      <button id="extractBtn" class="ghost small">🔍 自動抓取專有名詞</button>
+      <button id="exportGloss" class="ghost small">匯出 JSON</button>
+      <label class="ghost small" style="margin:0;border:1px solid var(--accent);border-radius:10px;
+             padding:6px 12px;color:var(--accent);cursor:pointer;font-size:13.5px">
+        匯入 JSON <input type="file" id="importGloss" accept=".json" hidden>
+      </label>
+    </div>
+    <div id="candidates" style="display:none;margin-top:14px;border:1px dashed var(--accent);
+         border-radius:10px;padding:12px 14px;background:#fff">
+      <b>抓到的專有名詞候選</b>
+      <span class="hint">勾選要加入的，譯名可以自己改，確認後按下方按鈕加入對照表。</span>
+      <div id="candList" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="addCandidates" class="small">加入對照表</button>
+        <button id="closeCandidates" class="ghost small">取消</button>
+      </div>
+    </div>
+    <div class="status" id="extractStatus"></div>
+  </section>
+
+  <!-- 步驟 3：翻譯設定與執行 -->
+  <section class="card">
+    <h2><span class="step">3</span>AI 翻譯</h2>
+    <div class="row">
+      <div class="grow">
+        <label for="engine">翻譯引擎</label>
+        <select id="engine">
+          <option value="gemini">Google Gemini API（推薦，有免費額度）</option>
+          <option value="groq">Groq API（免費額度大，推薦）</option>
+          <option value="openai">OpenAI 相容 API</option>
+          <option value="demo">範例模式（內建範例譯文，免金鑰）</option>
+        </select>
+      </div>
+      <div class="grow" id="modelWrap">
+        <label for="model">模型名稱</label>
+        <input type="text" id="model" value="gemini-3.5-flash-lite">
+      </div>
+    </div>
+    <div id="keyWrap">
+      <label for="apikey">API 金鑰（只存在你的瀏覽器，不會上傳到任何伺服器）</label>
+      <input type="password" id="apikey" placeholder="貼上你的 API 金鑰">
+      <p class="hint">Groq 免費金鑰申請：<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>。Gemini 免費金鑰申請：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
+        → 登入 Google 帳號 → Create API key。OpenAI 相容模式請在模型欄填模型名，並於下方填 API 位址。</p>
+      <label for="endpoint" id="endpointLabel" style="display:none">API 位址（OpenAI 相容）</label>
+      <input type="url" id="endpoint" style="display:none" placeholder="https://api.openai.com/v1/chat/completions">
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="translateBtn">開始翻譯（全部）</button>
+      <button id="batchBtn" class="ghost">只翻下一批（分次翻譯）</button>
+      <button id="cancelBtn" class="ghost" disabled>取消</button>
+      <span class="hint">長文會自動切段逐段翻譯，避免超過模型輸出上限。</span>
+    </div>
+    <progress id="prog" value="0" max="100"></progress>
+    <div class="status" id="transStatus"></div>
+    <details style="margin-top:10px">
+      <summary>查看送給 AI 的翻譯 Prompt（透明化設計）</summary>
+      <pre id="promptPreview" style="white-space:pre-wrap;background:#f3eee1;border-radius:10px;padding:12px;font-size:13.5px"></pre>
+    </details>
+  </section>
+
+  <!-- 步驟 4：閱讀 -->
+  <section class="card" id="reader">
+    <h2><span class="step">4</span>閱讀</h2>
+    <div class="toolbar">
+      <span class="seg" id="modeSeg">
+        <button data-mode="both" class="active">中日對照</button>
+        <button data-mode="zh">純中文</button>
+        <button data-mode="ja">純日文</button>
+      </span>
+      <button class="ghost small" id="fontMinus">字體 −</button>
+      <button class="ghost small" id="fontPlus">字體 ＋</button>
+      <button class="ghost small" id="copyBtn">複製中文譯文</button>
+      <button class="ghost small" id="downloadBtn">下載 .txt</button>
+    </div>
+    <div id="paras"></div>
+  </section>
+
+  <!-- 步驟 5：筆記本 -->
+  <section class="card" id="notebook">
+    <h2><span class="step">5</span>筆記本（存進度、分次翻譯）</h2>
+    <p class="hint" style="margin-top:0">把原文、譯文進度與對照表一起存在瀏覽器裡。
+      長篇可以分次翻譯：每次按「只翻下一批」，進度會自動存回筆記本，下次打開接著翻。</p>
+    <div class="row">
+      <input class="grow" type="text" id="noteTitle" placeholder="作品／話數名稱，例：某小說 第1話">
+      <button id="saveNote" class="ghost">存入筆記本</button>
+      <button id="exportNotes" class="ghost small">匯出筆記本 JSON</button>
+      <label class="ghost small" style="margin:0;border:1px solid var(--accent);border-radius:10px;
+             padding:6px 12px;color:var(--accent);cursor:pointer;font-size:13.5px">
+        匯入 JSON <input type="file" id="importNotes" accept=".json" hidden>
+      </label>
+    </div>
+    <div class="status" id="noteStatus"></div>
+    <div id="noteList" style="margin-top:8px"></div>
+  </section>
+</main>
+
+<footer>
+  本工具僅供個人閱讀與學習使用；翻譯結果的著作權歸原作者所有，請勿公開散布譯文。
+  API 金鑰僅儲存在本機瀏覽器（localStorage），翻譯請求由你的瀏覽器直接送往你選擇的 AI 服務商。
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LS = { gloss:"nt_glossary", key:"nt_apikey", engine:"nt_engine", model:"nt_model", endpoint:"nt_endpoint" };
+
+/* ---------- 範例原文（自創短篇，非任何作品節錄） ---------- */
+const SAMPLE_JA = [
+  "　アリアは、王都アルテミスの城門の前で足を止めた。十年ぶりに見る故郷の景色は、記憶の中のものとは少し違っていた。",
+  "「お帰りなさい、アリア様」",
+  "　門番の青年が深く頭を下げる。彼の腰には、聖騎士団の紋章が刻まれた剣が光っていた。",
+  "「ただいま、カイト。……父上は、まだ私を許してくださっていないの？」",
+  "　カイトは少し困ったように笑った。「陛下は毎日のように、アリア様の噂を聞いておられますよ。『炎の魔女』が北の魔獣を退けた、とね」",
+  "　アリアは苦笑した。炎の魔女――それは彼女が冒険者として得た二つ名だった。故郷を出たあの日、彼女はただの落ちこぼれ魔法使いだったのに。",
+  "「行きましょう。謁見の時間に遅れてしまいます」",
+  "　二人は城門をくぐり、賑わう王都の大通りへと歩き出した。アリアの胸の中で、小さな炎が静かに燃えていた。"
+].join("\n\n");
+
+/* 範例模式的內建譯文（與範例原文逐段對應） */
+const SAMPLE_ZH = [
+  "　艾莉亞在王都阿爾特米斯的城門前停下腳步。睽違十年再次看見的故鄉景色，與記憶中的模樣有些不同。",
+  "「歡迎回來，艾莉亞大人。」",
+  "　守門的青年深深低下頭。他的腰間，刻著聖騎士團紋章的劍正閃閃發光。",
+  "「我回來了，凱特。……父王他，還是不肯原諒我嗎？」",
+  "　凱特有些困擾地笑了。「陛下每天都在打聽艾莉亞大人的消息呢。說是『火焰魔女』擊退了北方的魔獸。」",
+  "　艾莉亞苦笑。火焰魔女——那是她身為冒險者所得到的稱號。離開故鄉的那一天，她明明只是個吊車尾的魔法師。",
+  "「走吧。再不走，謁見的時間就要遲到了。」",
+  "　兩人穿過城門，朝熱鬧的王都大道走去。艾莉亞的胸口裡，一簇小小的火焰正靜靜燃燒著。"
+];
+
+const DEFAULT_GLOSS = [];
+
+/* ---------- 對照表 ---------- */
+function glossRows(){
+  return [...$("glossBody").querySelectorAll("tr")].map(tr=>{
+    const [a,b] = tr.querySelectorAll("input");
+    return [a.value.trim(), b.value.trim()];
+  }).filter(([a,b])=>a && b);
+}
+function addGlossRow(ja="", zh=""){
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><input type="text" placeholder="例：アリア" value="${ja.replace(/"/g,"&quot;")}"></td>
+                  <td><input type="text" placeholder="例：艾莉亞" value="${zh.replace(/"/g,"&quot;")}"></td>
+                  <td><button class="del small" title="刪除">✕</button></td>`;
+  tr.querySelector(".del").onclick = ()=>{ tr.remove(); saveGloss(); refreshPrompt(); };
+  tr.querySelectorAll("input").forEach(i=>i.addEventListener("input", ()=>{ saveGloss(); refreshPrompt(); }));
+  $("glossBody").appendChild(tr);
+}
+function saveGloss(){ localStorage.setItem(LS.gloss, JSON.stringify(glossRows())); }
+function loadGloss(){
+  let rows = null;
+  try{ rows = JSON.parse(localStorage.getItem(LS.gloss)); }catch(e){}
+  const OLD_DEFAULTS = JSON.stringify([["アリア","艾莉亞"],["カイト","凱特"],
+    ["アルテミス","阿爾特米斯"],["聖騎士団","聖騎士團"],["炎の魔女","火焰魔女"]]);
+  if(rows && JSON.stringify(rows) === OLD_DEFAULTS) rows = [];
+  (rows && rows.length ? rows : DEFAULT_GLOSS).forEach(([a,b])=>addGlossRow(a,b));
+  if(!$("glossBody").children.length) addGlossRow();
+}
+$("addGloss").onclick = ()=>addGlossRow();
+$("exportGloss").onclick = ()=>{
+  const blob = new Blob([JSON.stringify(Object.fromEntries(glossRows()), null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "glossary.json"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("importGloss").onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t=>{
+    const obj = JSON.parse(t);
+    $("glossBody").innerHTML = "";
+    Object.entries(obj).forEach(([a,b])=>addGlossRow(a,b));
+    saveGloss(); refreshPrompt();
+  }).catch(()=>alert("匯入失敗：檔案格式需為 JSON 物件，如 {\"アリア\":\"艾莉亞\"}"));
+};
+
+/* ---------- Prompt ---------- */
+function buildPrompt(){
+  const g = glossRows();
+  const table = g.length ? g.map(([a,b])=>`- ${a} → ${b}`).join("\n") : "（無）";
+  return `你是一位專業的日文小說譯者。請把使用者提供的日文小說段落翻譯成繁體中文（台灣用語）。
+
+翻譯規則：
+1. 專有名詞必須嚴格使用下表指定的譯名，不可自行更改或音譯：
+${table}
+2. 保留原文的段落與換行，一段對一段輸出，不要合併或拆分段落。
+3. 對話使用「」引號；語氣自然流暢，符合中文小說閱讀習慣。
+4. 只輸出譯文本身，不要加任何說明、註解或前言。`;
+}
+function refreshPrompt(){ $("promptPreview").textContent = buildPrompt(); }
+
+/* ---------- 取得原文：自動抓取 ---------- */
+async function fetchNovel(url){
+  // 純前端受 CORS 限制：先直連，失敗再依序嘗試公開代理
+  const attempts = [
+    url,
+    "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+    "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url)
+  ];
+  let lastErr;
+  for(const u of attempts){
+    try{
+      const r = await fetch(u);
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const html = await r.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      // 小説家になろう 的正文容器（新舊版面都涵蓋）
+      const el = doc.querySelector(".p-novel__body, #novel_honbun, .novel_view, article");
+      if(!el) throw new Error("找不到正文區塊");
+      const paras = [...el.querySelectorAll("p")].map(p=>p.textContent.trim()).filter(Boolean);
+      const text = (paras.length ? paras.join("\n\n") : el.textContent.trim());
+      if(text.length < 20) throw new Error("抓到的內容太短");
+      const title = (doc.querySelector(".p-novel__title, .novel_subtitle, title")||{}).textContent || "";
+      return { text, title: title.trim() };
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("抓取失敗");
+}
+$("fetchBtn").onclick = async ()=>{
+  const url = $("url").value.trim();
+  const st = $("fetchStatus");
+  if(!url){ st.textContent = "請先貼上網址。"; st.className = "status err"; return; }
+  st.textContent = "抓取中…"; st.className = "status";
+  $("fetchBtn").disabled = true;
+  try{
+    const { text, title } = await fetchNovel(url);
+    $("source").value = text; updateCount();
+    st.textContent = `✅ 抓取成功${title ? "：" + title : ""}（共 ${text.length} 字），確認內容後即可翻譯。`;
+    st.className = "status ok";
+  }catch(e){
+    st.textContent = "❌ 自動抓取失敗（網站可能阻擋跨網域存取）。請打開該頁、全選複製正文，貼到下方欄位即可，翻譯功能不受影響。";
+    st.className = "status err";
+  }finally{ $("fetchBtn").disabled = false; }
+};
+
+/* ---------- 切段 ---------- */
+function splitParas(text){
+  return text.split(/\n\s*\n|\n/).map(s=>s.trim()).filter(Boolean);
+}
+function chunkParas(paras, maxChars=1800){
+  const chunks = []; let cur = [];
+  for(const p of paras){
+    if(cur.join("\n\n").length + p.length > maxChars && cur.length){
+      chunks.push(cur); cur = [];
+    }
+    cur.push(p);
+  }
+  if(cur.length) chunks.push(cur);
+  return chunks;
+}
+
+/* ---------- 翻譯引擎 ---------- */
+let aborter = null;
+async function callGemini(prompt, text, signal){
+  const model = $("model").value.trim() || "gemini-3.5-flash-lite";
+  const key = $("apikey").value.trim();
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    { method:"POST", signal,
+      headers:{ "Content-Type":"application/json", "x-goog-api-key":key },
+      body: JSON.stringify({
+        systemInstruction:{ parts:[{ text: prompt }] },
+        contents:[{ role:"user", parts:[{ text }] }],
+        generationConfig:{ temperature:0.3 }
+      })});
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error((data.error && data.error.message) || ("HTTP " + r.status));
+  const out = data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
+  if(!out) throw new Error("模型沒有回傳譯文（可能被安全過濾攔截）");
+  return out.trim();
+}
+async function callOpenAI(prompt, text, signal){
+  const endpoint = $("endpoint").value.trim() ||
+    ($("engine").value === "groq" ? "https://api.groq.com/openai/v1/chat/completions"
+                                  : "https://api.openai.com/v1/chat/completions");
+  const r = await fetch(endpoint, { method:"POST", signal,
+    headers:{ "Content-Type":"application/json",
+              "Authorization":"Bearer " + $("apikey").value.trim() },
+    body: JSON.stringify(Object.assign({
+      model: $("model").value.trim(),
+      temperature: 0.3,
+      max_completion_tokens: 8192,
+      messages:[ {role:"system", content:prompt}, {role:"user", content:text} ]
+    }, $("model").value.includes("gpt-oss")
+        ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}))});
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error((data.error && data.error.message) || ("HTTP " + r.status));
+  const choice = data.choices?.[0];
+  const out = choice?.message?.content;
+  if(!out) throw new Error("模型沒有回傳譯文（finish_reason: " +
+    (choice?.finish_reason || "無") + "），請再按一次翻譯，或換一個模型");
+  return out.trim();
+}
+
+/* ---------- 顯示結果 ---------- */
+let lastResult = []; // [{ja, zh}]
+function highlightGloss(zh){
+  let html = zh.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  for(const [, term] of glossRows()){
+    if(term) html = html.split(term).join(`<mark>${term}</mark>`);
+  }
+  return html;
+}
+function render(){
+  $("paras").innerHTML = lastResult.map(({ja, zh}) =>
+    `<div class="para"><p class="ja">${ja.replace(/</g,"&lt;")}</p>
+     <p class="zh">${highlightGloss(zh)}</p></div>`).join("");
+  $("reader").style.display = "block";
+  $("reader").scrollIntoView({ behavior:"smooth" });
+}
+
+/* ---------- 主流程 ---------- */
+$("translateBtn").onclick = async ()=>{
+  const st = $("transStatus"), prog = $("prog");
+  const paras = splitParas($("source").value);
+  if(!paras.length){ st.textContent = "請先貼上日文原文，或載入範例。"; st.className = "status err"; return; }
+  const engine = $("engine").value;
+
+  if(engine === "demo"){
+    // 範例模式：僅對內建範例原文提供逐段譯文，示範完整閱讀體驗
+    const isSample = paras.join("").replace(/\s/g,"") === splitParas(SAMPLE_JA).join("").replace(/\s/g,"");
+    if(!isSample){
+      st.textContent = "範例模式只能翻譯內建範例原文。翻譯自己的小說請選擇 Groq / Gemini 並填入金鑰。";
+      st.className = "status err"; return;
+    }
+    lastResult = paras.map((ja,i)=>({ ja, zh: SAMPLE_ZH[i] || "" }));
+    st.textContent = "✅ 範例翻譯完成（內建譯文）。在對照表填入專有名詞後，譯文會以黃底標記方便檢查。";
+    st.className = "status ok"; render(); return;
+  }
+
+  if(!$("apikey").value.trim()){
+    st.textContent = "請先填入 API 金鑰（Groq / Gemini 可免費申請，連結在上方說明），或改用範例模式體驗。";
+    st.className = "status err"; return;
+  }
+
+  const chunks = chunkParas(paras);
+  const prompt = buildPrompt();
+  aborter = new AbortController();
+  $("translateBtn").disabled = true; $("cancelBtn").disabled = false;
+  prog.style.display = "block"; prog.value = 0;
+  lastResult = [];
+  try{
+    let done = 0;
+    for(const chunk of chunks){
+      st.textContent = `翻譯中… 第 ${done+1} / ${chunks.length} 段`;
+      st.className = "status";
+      const call = engine === "gemini" ? callGemini : callOpenAI;
+      const out = await call(prompt, chunk.join("\n\n"), aborter.signal);
+      const zhParas = splitParas(out);
+      chunk.forEach((ja,i)=> lastResult.push({ ja, zh: zhParas[i] ?? zhParas.join("\n") }));
+      done++; prog.value = Math.round(done / chunks.length * 100);
+      render(); // 邊翻邊顯示
+    }
+    st.textContent = `✅ 翻譯完成，共 ${lastResult.length} 段。譯名不滿意？改對照表後再按一次翻譯即可。`;
+    st.className = "status ok";
+  }catch(e){
+    if(e.name === "AbortError"){ st.textContent = "已取消翻譯。"; st.className = "status"; }
+    else{ st.textContent = "❌ 翻譯失敗：" + e.message + "（請確認金鑰與模型名稱是否正確）"; st.className = "status err"; }
+  }finally{
+    $("translateBtn").disabled = false; $("cancelBtn").disabled = true;
+    prog.style.display = "none"; aborter = null;
+  }
+};
+$("cancelBtn").onclick = ()=> aborter && aborter.abort();
+
+/* ---------- 閱讀工具列 ---------- */
+$("modeSeg").addEventListener("click", e=>{
+  const btn = e.target.closest("button"); if(!btn) return;
+  [...$("modeSeg").children].forEach(b=>b.classList.toggle("active", b===btn));
+  document.body.className = btn.dataset.mode === "both" ? "" : "mode-" + btn.dataset.mode;
+});
+let readSize = 17;
+const setSize = d => { readSize = Math.min(24, Math.max(14, readSize + d));
+  document.documentElement.style.setProperty("--read-size", readSize + "px"); };
+$("fontPlus").onclick = ()=>setSize(1);
+$("fontMinus").onclick = ()=>setSize(-1);
+$("copyBtn").onclick = async ()=>{
+  await navigator.clipboard.writeText(lastResult.map(r=>r.zh).join("\n\n"));
+  $("copyBtn").textContent = "已複製 ✓";
+  setTimeout(()=>$("copyBtn").textContent = "複製中文譯文", 1500);
+};
+$("downloadBtn").onclick = ()=>{
+  const blob = new Blob([lastResult.map(r=>r.zh).join("\n\n")], {type:"text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "translation.txt"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+/* ---------- 其他 ---------- */
+function updateCount(){
+  const n = $("source").value.trim().length;
+  $("charCount").textContent = n ? `原文共 ${n} 字，約 ${splitParas($("source").value).length} 段` : "";
+}
+$("source").addEventListener("input", updateCount);
+$("sampleBtn").onclick = ()=>{
+  $("source").value = SAMPLE_JA; updateCount();
+  $("engine").value = "demo"; syncEngine();
+  $("fetchStatus").textContent = "已載入範例原文，並切換到範例模式。按下方「開始翻譯」即可體驗完整流程。";
+  $("fetchStatus").className = "status ok";
+};
+function syncEngine(){
+  const e = $("engine").value;
+  $("keyWrap").style.display = e === "demo" ? "none" : "block";
+  $("modelWrap").style.display = e === "demo" ? "none" : "block";
+  const showEp = e === "openai";
+  $("endpoint").style.display = showEp ? "block" : "none";
+  $("endpointLabel").style.display = showEp ? "block" : "none";
+  if(e === "gemini") $("model").value = "gemini-3.5-flash-lite";
+  if(e === "groq") $("model").value = "openai/gpt-oss-120b";
+  localStorage.setItem(LS.engine, e);
+}
+$("engine").addEventListener("change", syncEngine);
+["apikey","model","endpoint"].forEach(id =>
+  $(id).addEventListener("input", ()=> localStorage.setItem(LS[id==="apikey"?"key":id], $(id).value)));
+
+
+/* ---------- 範例對照表（需要時才載入） ---------- */
+const PRESET_GLOSS = [["アリア","艾莉亞"],["カイト","凱特"],["アルテミス","阿爾特米斯"],
+                      ["聖騎士団","聖騎士團"],["炎の魔女","火焰魔女"]];
+$("presetGloss").onclick = ()=>{
+  if(glossRows().length && !confirm("對照表已有內容，載入範例會覆蓋，確定嗎？")) return;
+  $("glossBody").innerHTML = "";
+  PRESET_GLOSS.forEach(([a,b])=>addGlossRow(a,b));
+  saveGloss(); refreshPrompt();
+};
+
+
+/* ---------- 自動抓取專有名詞 ---------- */
+const KATA_STOP = new Set(["こと","もの","ため","ここ","そこ","あそこ","これ","それ","あれ",
+  "ドア","ベッド","テーブル","コーヒー","パン","スープ","サラダ","チーズ","ワイン","ビール",
+  "ホテル","レストラン","バス","タクシー","カメラ","テレビ","パソコン","スマホ","メール",
+  "ゲーム","レベル","スキル","ステータス","アイテム","クエスト","ギルド","パーティー",
+  "モンスター","ドラゴン","スライム","ゴブリン","オーク","エルフ","ドワーフ"]);
+function heuristicExtract(text){
+  const counts = new Map();
+  const add = w => { if(w && w.length >= 2) counts.set(w, (counts.get(w)||0) + 1); };
+  // 片假名詞（人名、地名、技能名最常見的形式）
+  (text.match(/[ァ-ヶ][ァ-ヶー・]{1,}/g) || []).forEach(w=>{
+    w = w.replace(/[・ー]+$/,"");
+    if(!KATA_STOP.has(w)) add(w);
+  });
+  // 『』引號內的稱號／技能名
+  (text.match(/『([^』]{2,14})』/g) || []).forEach(m=>add(m.slice(1,-1)));
+  // 漢字專有名詞：組織、地點、稱謂等後綴
+  (text.match(/[一-龥]{1,4}(?:騎士団|魔女|勇者|王都|王国|帝国|学園|教会|神殿|城|塔|森|島|町|村|山|川|湖|港|街道|大陸)/g) || [])
+    .forEach(add);
+  // 「〜様／〜殿」前的人名（漢字或片假名）
+  (text.match(/([ァ-ヶー]{2,}|[一-龥]{2,4})(?:様|殿|先生|先輩|ちゃん|さん)/g) || [])
+    .forEach(m=>add(m.replace(/(様|殿|先生|先輩|ちゃん|さん)$/,"")));
+  return [...counts.entries()]
+    .filter(([w])=>!KATA_STOP.has(w))
+    .sort((a,b)=>b[1]-a[1] || b[0].length-a[0].length)
+    .slice(0, 40)
+    .map(([ja, n])=>({ ja, zh: "", n }));
+}
+async function aiExtract(text){
+  const prompt = `從以下日文小說原文中，找出專有名詞：人名、地名、組織名、技能名、稱號、特殊物品名。
+只輸出 JSON 陣列，不要任何說明。格式：[{"ja":"日文原名","zh":"建議的繁體中文譯名"}]
+規則：人名與地名用音譯成中文；技能與稱號用意譯；不要收錄普通名詞（如門、劍、青年）；最多 40 個，依重要性排序。`;
+  const engine = $("engine").value;
+  const call = engine === "gemini" ? callGemini : callOpenAI;
+  aborter = new AbortController();
+  const out = await call(prompt, text.slice(0, 6000), aborter.signal);
+  const m = out.match(/\[[\s\S]*\]/);
+  if(!m) throw new Error("AI 回傳格式無法解析");
+  return JSON.parse(m[0]).filter(x=>x.ja).slice(0, 40)
+    .map(x=>({ ja: String(x.ja).trim(), zh: String(x.zh||"").trim(), n: null }));
+}
+let candData = [];
+function renderCandidates(list){
+  const existing = new Set(glossRows().map(([a])=>a));
+  candData = list.filter(c=>!existing.has(c.ja));
+  $("candidates").style.display = "block";
+  $("candList").innerHTML = candData.length ? candData.map((c,i)=>`
+    <div class="row" style="margin-bottom:6px">
+      <label style="margin:0;display:flex;gap:6px;align-items:center;min-width:190px">
+        <input type="checkbox" data-i="${i}" checked>
+        <span>${c.ja.replace(/</g,"&lt;")}${c.n ? ` <span class="hint">×${c.n}</span>` : ""}</span>
+      </label>
+      <span class="hint">→</span>
+      <input type="text" class="grow" data-zh="${i}" value="${c.zh.replace(/"/g,"&quot;")}"
+             placeholder="填入指定譯名（可修改）">
+    </div>`).join("")
+    : '<p class="hint">沒有抓到新的專有名詞（可能都已在對照表裡，或原文太短）。</p>';
+}
+$("extractBtn").onclick = async ()=>{
+  const st = $("extractStatus");
+  const text = $("source").value.trim();
+  if(!text){ st.textContent = "請先貼上日文原文，再抓取專有名詞。"; st.className = "status err"; return; }
+  const engine = $("engine").value;
+  const useAI = engine !== "demo" && $("apikey").value.trim();
+  $("extractBtn").disabled = true;
+  try{
+    if(useAI){
+      st.textContent = "AI 抓取專有名詞中…"; st.className = "status";
+      renderCandidates(await aiExtract(text));
+      st.textContent = "✅ AI 抓取完成，請勾選並修改譯名後加入對照表。";
+    }else{
+      renderCandidates(heuristicExtract(text));
+      st.textContent = "✅ 規則掃描完成（填入金鑰後可改用 AI 抓取，含建議譯名）。請勾選並填譯名後加入對照表。";
+    }
+    st.className = "status ok";
+  }catch(e){
+    // AI 失敗時退回規則掃描，不讓功能中斷
+    renderCandidates(heuristicExtract(text));
+    st.textContent = "AI 抓取失敗（" + e.message + "），已改用規則掃描。";
+    st.className = "status err";
+  }finally{ $("extractBtn").disabled = false; aborter = null; }
+};
+$("addCandidates").onclick = ()=>{
+  let added = 0;
+  document.querySelectorAll("#candList input[type=checkbox]:checked").forEach(cb=>{
+    const i = cb.dataset.i;
+    const zh = document.querySelector(`#candList input[data-zh="${i}"]`).value.trim();
+    // 清掉對照表裡的空白列，避免越積越多
+    [...$("glossBody").querySelectorAll("tr")].forEach(tr=>{
+      const [a,b] = tr.querySelectorAll("input");
+      if(!a.value.trim() && !b.value.trim()) tr.remove();
+    });
+    addGlossRow(candData[i].ja, zh); added++;
+  });
+  saveGloss(); refreshPrompt();
+  $("candidates").style.display = "none";
+  $("extractStatus").textContent = added
+    ? `✅ 已加入 ${added} 個專有名詞到對照表。譯名空白的記得補上，翻譯時才會統一。`
+    : "沒有勾選任何候選。";
+  $("extractStatus").className = "status ok";
+};
+$("closeCandidates").onclick = ()=>{ $("candidates").style.display = "none"; };
+
+/* ---------- 筆記本與分次翻譯 ---------- */
+const NOTE_KEY = "nt_notebook";
+let currentNoteId = null;
+let workParas = [], workZh = [];   // 目前作品段落與譯文（null = 尚未翻譯）
+
+function loadNotes(){
+  try{ return JSON.parse(localStorage.getItem(NOTE_KEY)) || []; }catch(e){ return []; }
+}
+function storeNotes(notes){ localStorage.setItem(NOTE_KEY, JSON.stringify(notes)); }
+function noteProgress(n){
+  const done = n.zh.filter(z=>z).length;
+  return `${done} / ${n.zh.length} 段`;
+}
+function renderNotes(){
+  const notes = loadNotes();
+  $("noteList").innerHTML = notes.length ? notes.map(n=>`
+    <div class="row" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff">
+      <div class="grow"><b>${n.title.replace(/</g,"&lt;")}</b>
+        <span class="hint">　進度 ${noteProgress(n)}　更新 ${new Date(n.updated).toLocaleString("zh-TW")}</span></div>
+      <button class="ghost small" data-act="load" data-id="${n.id}">載入接著翻</button>
+      <button class="ghost small" data-act="txt" data-id="${n.id}">下載譯文</button>
+      <button class="del small" data-act="del" data-id="${n.id}">刪除</button>
+    </div>`).join("")
+    : '<p class="hint">筆記本還是空的。翻譯到一半或完成後，按「存入筆記本」保存進度。</p>';
+}
+function saveCurrentNote(silent){
+  const source = $("source").value.trim();
+  if(!source){ if(!silent) $("noteStatus").textContent = "還沒有原文，先貼上或載入範例。"; return null; }
+  const paras = splitParas(source);
+  const zh = paras.map((ja,i)=>{
+    if(workParas[i] === ja && workZh[i]) return workZh[i];
+    const r = lastResult.find(r=>r.ja === ja);
+    return r ? r.zh : null;
+  });
+  const notes = loadNotes();
+  const title = $("noteTitle").value.trim() ||
+    (notes.find(n=>n.id===currentNoteId)||{}).title || "未命名作品";
+  let note = notes.find(n=>n.id===currentNoteId);
+  if(note){ Object.assign(note, { title, source, zh, gloss: glossRows(), updated: Date.now() }); }
+  else{
+    note = { id: "n" + Date.now(), title, source, zh, gloss: glossRows(), updated: Date.now() };
+    notes.unshift(note); currentNoteId = note.id;
+  }
+  storeNotes(notes); renderNotes();
+  if(!silent){
+    $("noteStatus").textContent = `✅ 已存入筆記本「${title}」，進度 ${noteProgress(note)}。`;
+    $("noteStatus").className = "status ok";
+  }
+  return note;
+}
+$("saveNote").onclick = ()=>saveCurrentNote(false);
+$("noteList").addEventListener("click", e=>{
+  const btn = e.target.closest("button"); if(!btn) return;
+  const notes = loadNotes();
+  const note = notes.find(n=>n.id===btn.dataset.id); if(!note) return;
+  if(btn.dataset.act === "del"){
+    if(!confirm(`刪除筆記「${note.title}」？`)) return;
+    storeNotes(notes.filter(n=>n.id!==note.id));
+    if(currentNoteId === note.id) currentNoteId = null;
+    renderNotes();
+  }else if(btn.dataset.act === "txt"){
+    const blob = new Blob([note.zh.filter(Boolean).join("\n\n")], {type:"text/plain;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = note.title + ".txt"; a.click();
+    URL.revokeObjectURL(a.href);
+  }else if(btn.dataset.act === "load"){
+    currentNoteId = note.id;
+    $("noteTitle").value = note.title;
+    $("source").value = note.source; updateCount();
+    $("glossBody").innerHTML = "";
+    (note.gloss && note.gloss.length ? note.gloss : [[]]).forEach(([a,b])=>addGlossRow(a||"", b||""));
+    saveGloss(); refreshPrompt();
+    workParas = splitParas(note.source);
+    workZh = note.zh.slice();
+    lastResult = workParas.map((ja,i)=>({ ja, zh: workZh[i] || "（尚未翻譯）" }));
+    render();
+    $("noteStatus").textContent = `已載入「${note.title}」，進度 ${noteProgress(note)}。按「只翻下一批」接著翻，或「開始翻譯（全部）」重翻。`;
+    $("noteStatus").className = "status ok";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+});
+$("exportNotes").onclick = ()=>{
+  const blob = new Blob([JSON.stringify(loadNotes(), null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "notebook.json"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("importNotes").onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t=>{
+    const arr = JSON.parse(t);
+    if(!Array.isArray(arr)) throw new Error("format");
+    storeNotes(arr); renderNotes();
+    $("noteStatus").textContent = `✅ 已匯入 ${arr.length} 則筆記。`;
+    $("noteStatus").className = "status ok";
+  }).catch(()=>alert("匯入失敗：檔案格式需為筆記本匯出的 JSON。"));
+};
+
+/* 分批翻譯：只翻下一批未譯段落，進度自動存回筆記本 */
+$("batchBtn").onclick = async ()=>{
+  const st = $("transStatus");
+  const paras = splitParas($("source").value);
+  if(!paras.length){ st.textContent = "請先貼上日文原文，或載入範例／筆記。"; st.className = "status err"; return; }
+  if(JSON.stringify(paras) !== JSON.stringify(workParas)){
+    workParas = paras; workZh = paras.map(()=>null);
+  }
+  const start = workZh.findIndex(z=>!z);
+  if(start === -1){ st.textContent = "✅ 全部段落都翻完了。"; st.className = "status ok"; return; }
+  let end = start, chars = 0;
+  while(end < workParas.length && chars + workParas[end].length <= 1800){
+    chars += workParas[end].length; end++;
+  }
+  if(end === start) end = start + 1;
+  const chunk = workParas.slice(start, end);
+  const engine = $("engine").value;
+  $("batchBtn").disabled = true; $("translateBtn").disabled = true;
+  try{
+    let zhParas;
+    if(engine === "demo"){
+      const sample = splitParas(SAMPLE_JA);
+      const isSample = workParas.join("").replace(/\s/g,"") === sample.join("").replace(/\s/g,"");
+      if(!isSample) throw new Error("範例模式只能翻譯內建範例原文，請改選 Groq／Gemini 並填入金鑰");
+      zhParas = chunk.map((_,i)=>SAMPLE_ZH[start+i] || "");
+    }else{
+      if(!$("apikey").value.trim()) throw new Error("請先填入 API 金鑰");
+      st.textContent = `翻譯第 ${start+1}–${end} 段中…`; st.className = "status";
+      const call = engine === "gemini" ? callGemini : callOpenAI;
+      aborter = new AbortController();
+      const out = await call(buildPrompt(), chunk.join("\n\n"), aborter.signal);
+      zhParas = splitParas(out);
+    }
+    chunk.forEach((_,i)=>{ workZh[start+i] = zhParas[i] ?? zhParas.join("\n"); });
+    lastResult = workParas.map((ja,i)=>({ ja, zh: workZh[i] || "（尚未翻譯）" }));
+    render();
+    const done = workZh.filter(Boolean).length;
+    st.textContent = done === workParas.length
+      ? `✅ 全部翻完（${done} / ${workParas.length} 段），進度已存入筆記本。`
+      : `✅ 本批完成，進度 ${done} / ${workParas.length} 段，已自動存入筆記本。再按一次「只翻下一批」繼續。`;
+    st.className = "status ok";
+    saveCurrentNote(true);
+  }catch(e){
+    st.textContent = "❌ " + e.message; st.className = "status err";
+  }finally{
+    $("batchBtn").disabled = false; $("translateBtn").disabled = false; aborter = null;
+  }
+};
+renderNotes();
+
+
+/* ---------- 草稿自動保存：上次填的內容打開就還在 ---------- */
+const DRAFT_KEY = "nt_draft";
+function saveDraft(){
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({
+    url: $("url").value, source: $("source").value, title: $("noteTitle").value
+  }));
+}
+["url","source","noteTitle"].forEach(id => $(id).addEventListener("input", saveDraft));
+(function restoreDraft(){
+  try{
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    if(!d) return;
+    if(d.url) $("url").value = d.url;
+    if(d.source && !$("source").value){ $("source").value = d.source; updateCount(); }
+    if(d.title) $("noteTitle").value = d.title;
+  }catch(e){}
+})();
+
+/* 初始化 */
+loadGloss(); refreshPrompt(); updateCount();
+if(localStorage.getItem(LS.key)) $("apikey").value = localStorage.getItem(LS.key);
+if(localStorage.getItem(LS.model)) $("model").value = localStorage.getItem(LS.model);
+if(localStorage.getItem(LS.endpoint)) $("endpoint").value = localStorage.getItem(LS.endpoint);
+if(localStorage.getItem(LS.engine)) $("engine").value = localStorage.getItem(LS.engine);
+syncEngine();
+</script>
+</body>
+</html>
