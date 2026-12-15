@@ -82,6 +82,12 @@
   .rank-item{display:flex;gap:10px;align-items:baseline;padding:8px 10px;
     border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff}
   .rank-num{font-weight:700;color:var(--accent);min-width:2em;text-align:center}
+
+  .rank-zh{color:var(--muted);font-size:13px}
+  .ep-panel{border:1px solid var(--line);border-radius:10px;padding:10px;
+    margin:-2px 0 8px;background:#fbf7ef}
+  .ep-grid{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow-y:auto}
+  .ep-grid button{padding:5px 10px;font-size:13px}
 </style>
 </head>
 <body>
@@ -96,7 +102,7 @@
   <!-- 熱門小說推薦 -->
   <section class="card" id="ranking">
     <h2>🔥 官方熱門小說推薦</h2>
-    <p class="hint" style="margin-top:0">來自「小説家になろう」官方排行榜。點「帶入第一話」會把網址填到下方，
+    <p class="hint" style="margin-top:0">來自「小説家になろう」官方排行榜。點「展開集數」選想看的話數，網址會填到下方，
       再按抓取或用書籤帶正文進來翻譯。</p>
     <div class="row">
       <select id="rankOrder" style="width:auto">
@@ -1208,7 +1214,7 @@ function parseRankingMarkdown(md){
 
 
 /* 內建排行榜快照（2026-12-15 自なろう官方 API 抓取，API 抓不到時顯示） */
-const RANK_SNAPSHOT = [{"code": "n3289ds", "title": "異世界のんびり農家", "writer": "内藤騎之介"}, {"code": "n2267be", "title": "Ｒｅ：ゼロから始める異世界生活", "writer": "鼠色猫/長月達平"}, {"code": "n3225mv", "title": "【書籍化・コミカライズ企画進行中】心の声がだだ漏れのモブ令嬢、推したちに全部筒抜けなんて知らない～どうせ17歳で死ぬので～", "writer": "なち"}, {"code": "n7787eq", "title": "魔導具師ダリヤはうつむかない", "writer": "甘岸久弥"}, {"code": "n9636x", "title": "薬屋のひとりごと", "writer": "日向夏"}, {"code": "n3629mz", "title": "生活魔法しか使えない辺境貴族の末っ子、前世の職業病で安全対策をしすぎて領地が最強の要塞都市になる", "writer": "Ruka"}, {"code": "n5577ms", "title": "潔く身を引いて、穏やかな学院生活を送りたい！【電子書籍化進行中】", "writer": "うた"}, {"code": "n4069jg", "title": "左遷錬金術師の辺境暮らし　～元エリートは二度目の人生も失敗したので辺境でのんびりとやり直すことにしました～ ", "writer": "出雲大吉"}, {"code": "n8733gf", "title": "お気楽領主の楽しい領地防衛  〜生産系魔術で名もなき村を最強の城塞都市に〜", "writer": "赤池宗"}, {"code": "n7673ff", "title": "【10月アニメ化】転生した大聖女は、聖女であることをひた隠す", "writer": "十夜"}, {"code": "n6169dz", "title": "シャングリラ・フロンティア〜クソゲーハンター、神ゲーに挑まんとす〜", "writer": "硬梨菜"}, {"code": "n1314hd", "title": "魔術師クノンは見えている", "writer": "南野海風"}, {"code": "n6093en", "title": "嘆きの亡霊は引退したい　〜最弱ハンターは英雄の夢を見る〜【Web版】", "writer": "槻影"}, {"code": "n3604nc", "title": "証拠はなにもないので、慰謝料は請求しません。安心して二人で幸せになってください。", "writer": "ふまさ"}, {"code": "n5662mw", "title": "病弱設定の義妹が「おねぇさまばっかりズルい！」と喚くので、全部くれてやった【連載版始めてます】", "writer": "笛路　@書籍・コミカライズ進行中"}, {"code": "n2819ha", "title": "魔女と傭兵", "writer": "超法規的かえる"}, {"code": "n0005nc", "title": "《12/10追記》お姉様を泣かせたので、王様にお手紙を書きました！～五歳の幼女は、知らないうちに侯爵家を没落させていたようです～", "writer": "乾燥しいたけ"}, {"code": "n0830nc", "title": "夫にも子どもにもいらないと言われましたので、異世界生活を終了します。（ショート版）", "writer": "鷹居鈴野"}, {"code": "n2668nc", "title": "愛のない結婚の成れの果て", "writer": "もこもこハダカデバネズミ"}, {"code": "n0063lr", "title": "もし、社畜が異世界の第三王子に転生したら【連載版】【書籍化】", "writer": "りな"}];
+const RANK_SNAPSHOT = [{"code": "n3289ds", "title": "異世界のんびり農家", "writer": "内藤騎之介", "zh": "異世界悠閒農家", "eps": 1121}, {"code": "n2267be", "title": "Ｒｅ：ゼロから始める異世界生活", "writer": "鼠色猫/長月達平", "zh": "Re：從零開始的異世界生活", "eps": 810}, {"code": "n3225mv", "title": "【書籍化・コミカライズ企画進行中】心の声がだだ漏れのモブ令嬢、推したちに全部筒抜けなんて知らない～どうせ17歳で死ぬので～", "writer": "なち", "zh": "心聲全漏的路人千金，完全不知道被推們聽光光～反正17歲就會死～", "eps": 41}, {"code": "n7787eq", "title": "魔導具師ダリヤはうつむかない", "writer": "甘岸久弥", "zh": "魔導具師達莉亞不低頭", "eps": 619}, {"code": "n9636x", "title": "薬屋のひとりごと", "writer": "日向夏", "zh": "藥師少女的獨語", "eps": 395}, {"code": "n3629mz", "title": "生活魔法しか使えない辺境貴族の末っ子、前世の職業病で安全対策をしすぎて領地が最強の要塞都市になる", "writer": "Ruka", "zh": "只會生活魔法的邊境貴族么子，因前世職業病過度做安全措施，領地成了最強要塞都市", "eps": 40}, {"code": "n5577ms", "title": "潔く身を引いて、穏やかな学院生活を送りたい！【電子書籍化進行中】", "writer": "うた", "zh": "想乾脆退場，過平穩的學院生活！", "eps": 72}, {"code": "n4069jg", "title": "左遷錬金術師の辺境暮らし　～元エリートは二度目の人生も失敗したので辺境でのんびりとやり直すことにしました～ ", "writer": "出雲大吉", "zh": "被貶鍊金術師的邊境生活～前菁英第二人生也失敗了，決定在邊境悠閒重來～", "eps": 358}, {"code": "n8733gf", "title": "お気楽領主の楽しい領地防衛  〜生産系魔術で名もなき村を最強の城塞都市に〜", "writer": "赤池宗", "zh": "悠哉領主的快樂領地防衛～用生產系魔術把無名村變成最強城塞都市～", "eps": 423}, {"code": "n7673ff", "title": "【10月アニメ化】転生した大聖女は、聖女であることをひた隠す", "writer": "十夜", "zh": "轉生的大聖女，拚命隱藏自己是聖女", "eps": 351}, {"code": "n6169dz", "title": "シャングリラ・フロンティア〜クソゲーハンター、神ゲーに挑まんとす〜", "writer": "硬梨菜", "zh": "香格里拉·開拓異境～糞作獵手挑戰神作～", "eps": 957}, {"code": "n1314hd", "title": "魔術師クノンは見えている", "writer": "南野海風", "zh": "魔術師庫農看得見", "eps": 560}, {"code": "n6093en", "title": "嘆きの亡霊は引退したい　〜最弱ハンターは英雄の夢を見る〜【Web版】", "writer": "槻影", "zh": "嘆息的亡靈想退休～最弱獵人做著英雄夢～", "eps": 527}, {"code": "n3604nc", "title": "証拠はなにもないので、慰謝料は請求しません。安心して二人で幸せになってください。", "writer": "ふまさ", "zh": "沒有任何證據，所以不請求慰謝料。請安心地兩人幸福下去。", "eps": 1}, {"code": "n5662mw", "title": "病弱設定の義妹が「おねぇさまばっかりズルい！」と喚くので、全部くれてやった【連載版始めてます】", "writer": "笛路　@書籍・コミカライズ進行中", "zh": "病弱設定的義妹哭喊「姐姐太狡猾了！」，所以全部讓給她了", "eps": 1}, {"code": "n2819ha", "title": "魔女と傭兵", "writer": "超法規的かえる", "zh": "魔女與傭兵", "eps": 341}, {"code": "n0005nc", "title": "《12/10追記》お姉様を泣かせたので、王様にお手紙を書きました！～五歳の幼女は、知らないうちに侯爵家を没落させていたようです～", "writer": "乾燥しいたけ", "zh": "因為弄哭了姐姐，所以寫信給國王了！～五歲幼女不知不覺讓侯爵家沒落了～", "eps": 1}, {"code": "n0830nc", "title": "夫にも子どもにもいらないと言われましたので、異世界生活を終了します。（ショート版）", "writer": "鷹居鈴野", "zh": "被丈夫和孩子說不需要，所以結束異世界生活。", "eps": 12}, {"code": "n2668nc", "title": "愛のない結婚の成れの果て", "writer": "もこもこハダカデバネズミ", "zh": "沒有愛的婚姻的下場", "eps": 1}, {"code": "n0063lr", "title": "もし、社畜が異世界の第三王子に転生したら【連載版】【書籍化】", "writer": "りな", "zh": "如果社畜轉生為異世界的第三王子", "eps": 332}];
 const RANK_SNAPSHOT_DATE = "2026-12-15";
 function fetchRankingApi(order){
   return new Promise((resolve, reject)=>{
@@ -1222,36 +1228,116 @@ function fetchRankingApi(order){
         const list = data.slice(1).map(x=>({
           code: String(x.ncode).toLowerCase(),
           title: x.title,
-          writer: x.writer || ""
+          writer: x.writer || "",
+          eps: x.general_all_no || 0
         })).filter(x=>x.code && x.title);
         list.length ? resolve(list) : reject(new Error("empty"));
       }catch(e){ reject(e); }
     };
     script.onerror = ()=>{ cleanup(); reject(new Error("load error")); };
     script.src = "https://api.syosetu.com/novelapi/api/?out=jsonp&callback=" + cb
-      + "&order=" + order + "&lim=20&of=t-n-w";
+      + "&order=" + order + "&lim=20&of=t-n-w-ga";
     document.head.appendChild(script);
   });
 }
+let rankData = [];
 function renderRanking(list, cached){
+  rankData = list;
   $("rankList").innerHTML = list.map((n,i)=>`
     <div class="rank-item">
       <span class="rank-num">${i+1}</span>
-      <span class="grow">${n.title.replace(/</g,"&lt;")}${n.writer ? `<span class="hint">　${n.writer.replace(/</g,"&lt;")}</span>` : ""}</span>
-      <button class="ghost small" data-code="${n.code}" data-title="${n.title.replace(/"/g,"&quot;")}">帶入第一話</button>
+      <span class="grow">${n.title.replace(/</g,"&lt;")}
+        ${n.writer ? `<span class="hint">　${n.writer.replace(/</g,"&lt;")}</span>` : ""}
+        ${n.zh ? `<br><span class="rank-zh">中文：${n.zh.replace(/</g,"&lt;")}</span>` : ""}
+        ${n.eps ? `<span class="rank-zh">　共 ${n.eps} 話</span>` : ""}
+      </span>
+      <button class="ghost small" data-expand="${i}">展開集數</button>
       <a class="hint" href="https://ncode.syosetu.com/${n.code}/" target="_blank" rel="noopener">官方頁 ↗</a>
-    </div>`).join("");
+    </div>
+    <div class="ep-panel" id="epPanel${i}" style="display:none"></div>`).join("");
   $("rankStatus").textContent = cached
     ? "顯示上次抓到的排行榜（官方網站暫時抓不到，稍後再試）。"
     : `✅ 已載入官方排行榜前 ${list.length} 名。`;
   $("rankStatus").className = "status ok";
 }
+async function fetchEpisodeCount(code){
+  // 官方 API JSONP 查總話數
+  return new Promise((resolve)=>{
+    const cb = "ntEpCb" + Date.now();
+    const script = document.createElement("script");
+    const timer = setTimeout(()=>{ cleanup(); resolve(0); }, 10000);
+    function cleanup(){ clearTimeout(timer); delete window[cb]; script.remove(); }
+    window[cb] = data=>{ cleanup();
+      resolve((data[1] && data[1].general_all_no) || 0); };
+    script.onerror = ()=>{ cleanup(); resolve(0); };
+    script.src = "https://api.syosetu.com/novelapi/api/?out=jsonp&callback=" + cb
+      + "&ncode=" + code + "&of=n-ga";
+    document.head.appendChild(script);
+  });
+}
+async function fetchEpisodeTitles(code){
+  // 嘗試抓目次頁取得每話標題（代理），失敗回傳空物件
+  const tocUrl = `https://ncode.syosetu.com/${code}/`;
+  const attempts = [
+    "https://r.jina.ai/" + tocUrl,
+    "https://cors.eu.org/" + tocUrl,
+    "https://api.allorigins.win/raw?url=" + encodeURIComponent(tocUrl)
+  ];
+  for(const u of attempts){
+    try{
+      const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
+      if(!r.ok) continue;
+      const text = await r.text();
+      const titles = {};
+      const reMd = new RegExp(`\\[([^\\]]{1,80})\\]\\((?:https?://)?ncode\\.syosetu\\.com/${code}/(\\d+)/?\\)`, "gi");
+      const reHtml = new RegExp(`href="[^"]*/${code}/(\\d+)/?"[^>]*>([^<]{1,80})<`, "gi");
+      let m;
+      while((m = reMd.exec(text))) titles[+m[2]] = m[1].trim();
+      while((m = reHtml.exec(text))) titles[+m[1]] = m[2].trim();
+      if(Object.keys(titles).length) return titles;
+    }catch(e){}
+  }
+  return {};
+}
+async function toggleEpisodes(i, btn){
+  const n = rankData[i], panel = $("epPanel" + i);
+  if(panel.style.display !== "none"){ panel.style.display = "none"; btn.textContent = "展開集數"; return; }
+  panel.style.display = "block"; btn.textContent = "收合集數";
+  if(panel.dataset.loaded) return;
+  panel.innerHTML = '<span class="hint">載入集數中…</span>';
+  let eps = n.eps || 0;
+  if(!eps) eps = await fetchEpisodeCount(n.code);
+  if(!eps){
+    panel.innerHTML = `<span class="hint">查不到總話數，可以到
+      <a href="https://ncode.syosetu.com/${n.code}/" target="_blank" rel="noopener">官方目次頁</a>
+      看，或直接在下方貼想看的話數網址。</span>`;
+    return;
+  }
+  n.eps = eps;
+  const btns = [];
+  for(let e = 1; e <= eps; e++)
+    btns.push(`<button class="ghost" data-ep="${e}" data-idx="${i}">第${e}話</button>`);
+  panel.innerHTML = `<div class="hint" style="margin-bottom:6px">共 ${eps} 話，點一話帶入翻譯：</div>
+    <div class="ep-grid">${btns.join("")}</div>`;
+  panel.dataset.loaded = "1";
+  // 背景抓每話標題，抓到再補上（不擋操作）
+  fetchEpisodeTitles(n.code).then(titles=>{
+    Object.entries(titles).forEach(([e, t])=>{
+      const b = panel.querySelector(`button[data-ep="${e}"]`);
+      if(b) b.textContent = `第${e}話 ${t}`;
+    });
+  });
+}
 $("rankList").addEventListener("click", e=>{
-  const btn = e.target.closest("button[data-code]"); if(!btn) return;
-  $("url").value = `https://ncode.syosetu.com/${btn.dataset.code}/1/`;
-  $("noteTitle").value = btn.dataset.title + " 第1話";
+  const expandBtn = e.target.closest("button[data-expand]");
+  if(expandBtn){ toggleEpisodes(+expandBtn.dataset.expand, expandBtn); return; }
+  const epBtn = e.target.closest("button[data-ep]");
+  if(!epBtn) return;
+  const n = rankData[+epBtn.dataset.idx], ep = epBtn.dataset.ep;
+  $("url").value = `https://ncode.syosetu.com/${n.code}/${ep}/`;
+  $("noteTitle").value = (n.zh || n.title) + ` 第${ep}話`;
   saveDraft();
-  $("fetchStatus").textContent = "已帶入第一話網址，按「抓取原文」試試；抓不到就到官方頁用書籤或複製正文。";
+  $("fetchStatus").textContent = `已帶入第${ep}話網址，按「抓取原文」試試；抓不到就到官方頁用書籤或複製正文。`;
   $("fetchStatus").className = "status ok";
   $("url").scrollIntoView({ behavior: "smooth" });
 });
@@ -1287,6 +1373,13 @@ $("loadRank").onclick = async ()=>{
       st.textContent = `顯示內建排行榜快照（${RANK_SNAPSHOT_DATE} 抓取，官方 API 暫時連不上）。`;
       st.className = "status ok";
       return;
+    }
+    // 有金鑰時用 AI 補中文標題（失敗不影響顯示）
+    if($("apiKey").value.trim() && $("engine").value !== "demo"){
+      try{
+        const zhMap = await aiSuggest(list.map(n=>n.title));
+        list.forEach(n=>{ if(zhMap[n.title]) n.zh = zhMap[n.title]; });
+      }catch(e){}
     }
     localStorage.setItem("nt_ranking", JSON.stringify({ list, at: Date.now() }));
     renderRanking(list, false);
