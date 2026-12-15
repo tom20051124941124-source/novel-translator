@@ -114,8 +114,18 @@
       <button id="loadRank" class="ghost">載入熱門排行榜</button>
       <a class="hint" href="https://yomou.syosetu.com/rank/top/" target="_blank" rel="noopener">在官方網站看完整排行榜 ↗</a>
     </div>
+    <div class="row" style="margin-top:8px">
+      <input type="text" id="rankSearch" class="grow" placeholder="搜尋小說名稱或關鍵字（日文）">
+      <button id="searchRank" class="ghost">搜尋</button>
+      <button id="clearSearch" class="ghost" style="display:none">回到排行榜</button>
+    </div>
     <div class="status" id="rankStatus"></div>
     <div id="rankList" style="margin-top:8px"></div>
+    <div class="row" id="rankPager" style="display:none;justify-content:center;margin-top:10px">
+      <button id="rankPrev" class="ghost small">← 上一頁</button>
+      <span id="rankPageInfo" class="hint"></span>
+      <button id="rankNext" class="ghost small">下一頁 →</button>
+    </div>
   </section>
   <!-- 步驟 1：取得原文 -->
   <section class="card">
@@ -1216,7 +1226,7 @@ function parseRankingMarkdown(md){
 /* 內建排行榜快照（2026-12-15 自なろう官方 API 抓取，API 抓不到時顯示） */
 const RANK_SNAPSHOT = [{"code": "n3289ds", "title": "異世界のんびり農家", "writer": "内藤騎之介", "zh": "異世界悠閒農家", "eps": 1121}, {"code": "n2267be", "title": "Ｒｅ：ゼロから始める異世界生活", "writer": "鼠色猫/長月達平", "zh": "Re：從零開始的異世界生活", "eps": 810}, {"code": "n3225mv", "title": "【書籍化・コミカライズ企画進行中】心の声がだだ漏れのモブ令嬢、推したちに全部筒抜けなんて知らない～どうせ17歳で死ぬので～", "writer": "なち", "zh": "心聲全漏的路人千金，完全不知道被推們聽光光～反正17歲就會死～", "eps": 41}, {"code": "n7787eq", "title": "魔導具師ダリヤはうつむかない", "writer": "甘岸久弥", "zh": "魔導具師達莉亞不低頭", "eps": 619}, {"code": "n9636x", "title": "薬屋のひとりごと", "writer": "日向夏", "zh": "藥師少女的獨語", "eps": 395}, {"code": "n3629mz", "title": "生活魔法しか使えない辺境貴族の末っ子、前世の職業病で安全対策をしすぎて領地が最強の要塞都市になる", "writer": "Ruka", "zh": "只會生活魔法的邊境貴族么子，因前世職業病過度做安全措施，領地成了最強要塞都市", "eps": 40}, {"code": "n5577ms", "title": "潔く身を引いて、穏やかな学院生活を送りたい！【電子書籍化進行中】", "writer": "うた", "zh": "想乾脆退場，過平穩的學院生活！", "eps": 72}, {"code": "n4069jg", "title": "左遷錬金術師の辺境暮らし　～元エリートは二度目の人生も失敗したので辺境でのんびりとやり直すことにしました～ ", "writer": "出雲大吉", "zh": "被貶鍊金術師的邊境生活～前菁英第二人生也失敗了，決定在邊境悠閒重來～", "eps": 358}, {"code": "n8733gf", "title": "お気楽領主の楽しい領地防衛  〜生産系魔術で名もなき村を最強の城塞都市に〜", "writer": "赤池宗", "zh": "悠哉領主的快樂領地防衛～用生產系魔術把無名村變成最強城塞都市～", "eps": 423}, {"code": "n7673ff", "title": "【10月アニメ化】転生した大聖女は、聖女であることをひた隠す", "writer": "十夜", "zh": "轉生的大聖女，拚命隱藏自己是聖女", "eps": 351}, {"code": "n6169dz", "title": "シャングリラ・フロンティア〜クソゲーハンター、神ゲーに挑まんとす〜", "writer": "硬梨菜", "zh": "香格里拉·開拓異境～糞作獵手挑戰神作～", "eps": 957}, {"code": "n1314hd", "title": "魔術師クノンは見えている", "writer": "南野海風", "zh": "魔術師庫農看得見", "eps": 560}, {"code": "n6093en", "title": "嘆きの亡霊は引退したい　〜最弱ハンターは英雄の夢を見る〜【Web版】", "writer": "槻影", "zh": "嘆息的亡靈想退休～最弱獵人做著英雄夢～", "eps": 527}, {"code": "n3604nc", "title": "証拠はなにもないので、慰謝料は請求しません。安心して二人で幸せになってください。", "writer": "ふまさ", "zh": "沒有任何證據，所以不請求慰謝料。請安心地兩人幸福下去。", "eps": 1}, {"code": "n5662mw", "title": "病弱設定の義妹が「おねぇさまばっかりズルい！」と喚くので、全部くれてやった【連載版始めてます】", "writer": "笛路　@書籍・コミカライズ進行中", "zh": "病弱設定的義妹哭喊「姐姐太狡猾了！」，所以全部讓給她了", "eps": 1}, {"code": "n2819ha", "title": "魔女と傭兵", "writer": "超法規的かえる", "zh": "魔女與傭兵", "eps": 341}, {"code": "n0005nc", "title": "《12/10追記》お姉様を泣かせたので、王様にお手紙を書きました！～五歳の幼女は、知らないうちに侯爵家を没落させていたようです～", "writer": "乾燥しいたけ", "zh": "因為弄哭了姐姐，所以寫信給國王了！～五歲幼女不知不覺讓侯爵家沒落了～", "eps": 1}, {"code": "n0830nc", "title": "夫にも子どもにもいらないと言われましたので、異世界生活を終了します。（ショート版）", "writer": "鷹居鈴野", "zh": "被丈夫和孩子說不需要，所以結束異世界生活。", "eps": 12}, {"code": "n2668nc", "title": "愛のない結婚の成れの果て", "writer": "もこもこハダカデバネズミ", "zh": "沒有愛的婚姻的下場", "eps": 1}, {"code": "n0063lr", "title": "もし、社畜が異世界の第三王子に転生したら【連載版】【書籍化】", "writer": "りな", "zh": "如果社畜轉生為異世界的第三王子", "eps": 332}];
 const RANK_SNAPSHOT_DATE = "2026-12-15";
-function fetchRankingApi(order){
+function fetchRankingApi(order, page = 1, word = ""){
   return new Promise((resolve, reject)=>{
     const cb = "ntRankCb" + Date.now();
     const script = document.createElement("script");
@@ -1225,20 +1235,68 @@ function fetchRankingApi(order){
     window[cb] = data=>{
       cleanup();
       try{
+        const total = (data[0] && data[0].allcount) || 0;
         const list = data.slice(1).map(x=>({
           code: String(x.ncode).toLowerCase(),
           title: x.title,
           writer: x.writer || "",
           eps: x.general_all_no || 0
         })).filter(x=>x.code && x.title);
-        list.length ? resolve(list) : reject(new Error("empty"));
+        resolve({ list, total });
       }catch(e){ reject(e); }
     };
     script.onerror = ()=>{ cleanup(); reject(new Error("load error")); };
     script.src = "https://api.syosetu.com/novelapi/api/?out=jsonp&callback=" + cb
-      + "&order=" + order + "&lim=20&of=t-n-w-ga";
+      + "&order=" + order + "&lim=20&st=" + ((page - 1) * 20 + 1) + "&of=t-n-w-ga"
+      + (word ? "&word=" + encodeURIComponent(word) : "");
     document.head.appendChild(script);
   });
+}
+let rankState = { mode: "rank", order: "weekly", word: "", page: 1, total: 0 };
+function updateRankPager(){
+  const pager = $("rankPager");
+  if(rankState.mode === "snapshot"){ pager.style.display = "none"; return; }
+  pager.style.display = "flex";
+  const pages = Math.max(1, Math.ceil(rankState.total / 20));
+  $("rankPageInfo").textContent = `第 ${rankState.page} / ${pages} 頁（共 ${rankState.total} 部）`;
+  $("rankPrev").disabled = rankState.page <= 1;
+  $("rankNext").disabled = rankState.page >= pages;
+}
+async function loadRankPage(){
+  const st = $("rankStatus");
+  const label = rankState.mode === "search"
+    ? `搜尋「${rankState.word}」`
+    : `「${$("rankOrder").selectedOptions[0].textContent}」排行榜`;
+  st.textContent = `向なろう官方 API 抓取${label}第 ${rankState.page} 頁中…`;
+  st.className = "status";
+  $("loadRank").disabled = true;
+  try{
+    const { list, total } = await fetchRankingApi(rankState.order, rankState.page, rankState.word);
+    if(!list.length) throw new Error("empty");
+    rankState.total = total;
+    if($("apiKey").value.trim() && $("engine").value !== "demo"){
+      try{
+        const zhMap = await aiSuggest(list.map(n=>n.title));
+        list.forEach(n=>{ if(zhMap[n.title]) n.zh = zhMap[n.title]; });
+      }catch(e){}
+    }
+    if(rankState.mode === "rank" && rankState.page === 1)
+      localStorage.setItem("nt_ranking", JSON.stringify({ list, at: Date.now() }));
+    renderRanking(list, false);
+    st.textContent = `✅ ${label}第 ${rankState.page} 頁，共 ${total} 部。`;
+    updateRankPager();
+    $("ranking").scrollIntoView({ behavior: "smooth" });
+  }catch(e){
+    if(rankState.mode === "rank" && rankState.page === 1){
+      renderRanking(RANK_SNAPSHOT, true);
+      rankState.mode = "snapshot"; updateRankPager();
+      st.textContent = `顯示內建排行榜快照（${RANK_SNAPSHOT_DATE} 抓取，官方 API 暫時連不上）。`;
+      st.className = "status ok";
+    }else{
+      st.textContent = "❌ 抓不到這一頁（官方 API 暫時連不上），稍後再試。";
+      st.className = "status err";
+    }
+  }finally{ $("loadRank").disabled = false; }
 }
 let rankData = [];
 function renderRanking(list, cached){
@@ -1246,9 +1304,8 @@ function renderRanking(list, cached){
   $("rankList").innerHTML = list.map((n,i)=>`
     <div class="rank-item">
       <span class="rank-num">${i+1}</span>
-      <span class="grow">${n.title.replace(/</g,"&lt;")}
+      <span class="grow">${n.title.replace(/</g,"&lt;")}${n.zh ? `（${n.zh.replace(/</g,"&lt;")}）` : ""}
         ${n.writer ? `<span class="hint">　${n.writer.replace(/</g,"&lt;")}</span>` : ""}
-        ${n.zh ? `<br><span class="rank-zh">中文：${n.zh.replace(/</g,"&lt;")}</span>` : ""}
         ${n.eps ? `<span class="rank-zh">　共 ${n.eps} 話</span>` : ""}
       </span>
       <button class="ghost small" data-expand="${i}">展開集數</button>
@@ -1341,64 +1398,31 @@ $("rankList").addEventListener("click", e=>{
   $("fetchStatus").className = "status ok";
   $("url").scrollIntoView({ behavior: "smooth" });
 });
-$("loadRank").onclick = async ()=>{
-  const st = $("rankStatus");
-  const order = $("rankOrder").value;
-  const orderName = $("rankOrder").selectedOptions[0].textContent;
-  $("loadRank").disabled = true;
-  st.textContent = `向なろう官方 API 抓取「${orderName}」排行榜中…`; st.className = "status";
-  try{
-    let list = [];
-    try{ list = await fetchRankingApi(order); }catch(e){}
-    if(list.length < 5){
-      // 備援：代理抓官方排行榜頁
-      const rankUrl = "https://yomou.syosetu.com/rank/top/";
-      const enc = encodeURIComponent(rankUrl);
-      const attempts = [
-        { u: "https://r.jina.ai/" + rankUrl, parse: parseRankingMarkdown },
-        { u: "https://cors.eu.org/" + rankUrl, parse: parseRankingHtml },
-        { u: "https://api.allorigins.win/raw?url=" + enc, parse: parseRankingHtml }
-      ];
-      for(const {u, parse} of attempts){
-        try{
-          const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
-          if(!r.ok) continue;
-          list = parse(await r.text());
-          if(list.length >= 5) break;
-        }catch(e){}
-      }
-    }
-    if(list.length < 5){
-      renderRanking(RANK_SNAPSHOT, true);
-      st.textContent = `顯示內建排行榜快照（${RANK_SNAPSHOT_DATE} 抓取，官方 API 暫時連不上）。`;
-      st.className = "status ok";
-      return;
-    }
-    // 有金鑰時用 AI 補中文標題（失敗不影響顯示）
-    if($("apiKey").value.trim() && $("engine").value !== "demo"){
-      try{
-        const zhMap = await aiSuggest(list.map(n=>n.title));
-        list.forEach(n=>{ if(zhMap[n.title]) n.zh = zhMap[n.title]; });
-      }catch(e){}
-    }
-    localStorage.setItem("nt_ranking", JSON.stringify({ list, at: Date.now() }));
-    renderRanking(list, false);
-    st.textContent = `✅ 已載入官方「${orderName}」排行榜前 ${list.length} 名。`;
-  }catch(e){
-    try{
-      const cached = JSON.parse(localStorage.getItem("nt_ranking"));
-      if(cached && cached.list.length){ renderRanking(cached.list, true); return; }
-    }catch(_){}
-    st.textContent = "❌ 官方排行榜暫時抓不到，可以點上方連結到官方網站看，再把想看的話數網址貼到下方。";
-    st.className = "status err";
-  }finally{ $("loadRank").disabled = false; }
+$("loadRank").onclick = ()=>{
+  rankState = { mode: "rank", order: $("rankOrder").value, word: "", page: 1, total: 0 };
+  $("clearSearch").style.display = "none";
+  loadRankPage();
 };
+$("searchRank").onclick = ()=>{
+  const word = $("rankSearch").value.trim();
+  if(!word){ $("rankStatus").textContent = "先輸入要搜尋的小說名稱或關鍵字。"; return; }
+  rankState = { mode: "search", order: "hyoka", word, page: 1, total: 0 };
+  $("clearSearch").style.display = "";
+  loadRankPage();
+};
+$("rankSearch").addEventListener("keydown", e=>{ if(e.key === "Enter") $("searchRank").click(); });
+$("clearSearch").onclick = ()=>{
+  $("rankSearch").value = "";
+  $("loadRank").click();
+};
+$("rankPrev").onclick = ()=>{ if(rankState.page > 1){ rankState.page--; loadRankPage(); } };
+$("rankNext").onclick = ()=>{ rankState.page++; loadRankPage(); };
 // 開頁時先顯示上次的排行榜快取
 (function(){
   try{
     const cached = JSON.parse(localStorage.getItem("nt_ranking"));
     if(cached && cached.list.length) renderRanking(cached.list, true);
-    else { renderRanking(RANK_SNAPSHOT, true);
+    else { rankState.mode = "snapshot"; renderRanking(RANK_SNAPSHOT, true);
       $("rankStatus").textContent = `內建排行榜快照（${RANK_SNAPSHOT_DATE}），按「載入熱門排行榜」抓最新。`; }
   }catch(e){}
 })();
