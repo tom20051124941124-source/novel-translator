@@ -67,13 +67,13 @@
   code{background:#efe8d8;border-radius:4px;padding:1px 5px;font-size:13px}
 
   /* 直書翻頁模式 */
-  #bookMode{display:none;position:fixed;inset:0;z-index:50;flex-direction:column;
+  #bookMode{display:none;position:fixed;inset:0;height:100dvh;z-index:50;flex-direction:column;
     background:radial-gradient(ellipse at center,#e8dcc0 0%,#d9c9a3 100%)}
   #bookMode.open{display:flex}
   #bookBar{display:flex;gap:8px;align-items:center;justify-content:space-between;
     padding:10px 14px;background:#3a2c20;color:#fdf6ea}
   #bookBar .title{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #bookSpread{flex:1;display:flex;flex-direction:row-reverse}
+  #bookSpread{flex:1;min-height:0;display:flex;flex-direction:row-reverse}
   .book-leaf{flex:1;writing-mode:vertical-rl;text-orientation:mixed;position:relative;
     padding:44px 40px 54px;overflow:hidden;line-height:2.05;letter-spacing:.06em;
     text-align:justify;
@@ -93,8 +93,8 @@
     100%{transform:rotateY(0)}}
   #bookSpread.flip-next{animation:flipNext .45s ease}
   #bookSpread.flip-prev{animation:flipPrev .45s ease}
-  #bookNav{display:flex;gap:10px;align-items:center;justify-content:center;
-    padding:12px;background:#e9dfc9}
+  #bookNav{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;
+    padding:10px;background:#e9dfc9}
   .rank-item{display:flex;gap:10px;align-items:baseline;padding:8px 10px;
     border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff}
   .rank-num{font-weight:700;color:var(--accent);min-width:2em;text-align:center}
@@ -298,9 +298,13 @@
   </div>
   <div id="bookSpread"><div class="book-leaf" id="bookRight"></div><div class="book-leaf" id="bookLeft"></div></div>
   <div id="bookNav">
+    <button id="bookLast" class="ghost">⏮ 最後一頁</button>
     <button id="bookNext">← 下一頁</button>
     <span id="bookInfo" class="hint"></span>
+    <input type="number" id="bookJump" min="1" placeholder="頁數" style="width:76px">
+    <button id="bookGo" class="ghost">跳頁</button>
     <button id="bookPrev" class="ghost">上一頁 →</button>
+    <button id="bookFirst" class="ghost">第一頁 ⏭</button>
   </div>
 </div>
 <footer>
@@ -1219,6 +1223,9 @@ function renderBook(){
   $("bookInfo").textContent = `第 ${bookIndex+1}–${last} / ${bookPages.length} 頁`;
   $("bookNext").disabled = bookIndex + 2 >= bookPages.length;
   $("bookPrev").disabled = bookIndex <= 0;
+  $("bookFirst").disabled = bookIndex <= 0;
+  $("bookLast").disabled = bookIndex + 2 >= bookPages.length;
+  $("bookJump").max = bookPages.length;
 }
 function syncHighlightToggles(){
   $("highlightToggle").checked = highlightOn;
@@ -1243,6 +1250,19 @@ $("bookBtn").onclick = ()=>{
   paginateBook(); bookIndex = 0; renderBook();
 };
 $("bookClose").onclick = ()=>$("bookMode").classList.remove("open");
+$("bookFirst").onclick = ()=>{ if(bookIndex > 0){ bookIndex = 0; flipBook(-1); renderBook(); } };
+$("bookLast").onclick = ()=>{
+  const last = Math.max(0, bookPages.length - (bookPages.length % 2 ? 1 : 2));
+  if(bookIndex < last){ bookIndex = last; flipBook(1); renderBook(); }
+};
+function jumpToPage(){
+  const n = parseInt($("bookJump").value, 10);
+  if(!n || n < 1 || n > bookPages.length) return;
+  const target = n - 1 - ((n - 1) % 2);
+  if(target !== bookIndex){ flipBook(target > bookIndex ? 1 : -1); bookIndex = target; renderBook(); }
+}
+$("bookGo").onclick = jumpToPage;
+$("bookJump").addEventListener("keydown", e=>{ if(e.key === "Enter") jumpToPage(); });
 function flipBook(dir){
   const spread = $("bookSpread");
   spread.classList.remove("flip-next", "flip-prev");
@@ -1260,6 +1280,8 @@ document.addEventListener("keydown", e=>{
   if(e.key === "ArrowLeft" || e.key === " ") $("bookNext").click();
   if(e.key === "ArrowRight") $("bookPrev").click();
   if(e.key === "Escape") $("bookClose").click();
+  if(e.key === "Home") $("bookFirst").click();
+  if(e.key === "End") $("bookLast").click();
 });
 let wheelLock = false;
 $("bookSpread").addEventListener("wheel", e=>{
