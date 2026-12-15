@@ -265,7 +265,8 @@ function loadGloss(){
   const OLD_DEFAULTS = JSON.stringify([["アリア","艾莉亞"],["カイト","凱特"],
     ["アルテミス","阿爾特米斯"],["聖騎士団","聖騎士團"],["炎の魔女","火焰魔女"]]);
   if(rows && JSON.stringify(rows) === OLD_DEFAULTS) rows = [];
-  (rows && rows.length ? rows : DEFAULT_GLOSS).forEach(([a,b])=>addGlossRow(a,b));
+  (rows && rows.length ? rows : DEFAULT_GLOSS).forEach(([a,b])=>addGlossRow(cleanName(a), cleanName(b)));
+  saveGloss();
   if(!$("glossBody").children.length) addGlossRow();
 }
 $("addGloss").onclick = ()=>addGlossRow();
@@ -567,6 +568,14 @@ $("presetGloss").onclick = ()=>{
 };
 
 
+
+/* 去除譯名中的括號註解，如「放火魔之家（佈告）」→「放火魔之家」 */
+function cleanName(name){
+  return String(name || "")
+    .replace(/[（(][^）)]*[）)]/g, "")
+    .replace(/[【\[][^】\]]*[】\]]/g, "")
+    .trim();
+}
 /* ---------- 自動抓取專有名詞 ---------- */
 const KATA_STOP = new Set(["こと","もの","ため","ここ","そこ","あそこ","これ","それ","あれ",
   "ドア","ベッド","テーブル","コーヒー","パン","スープ","サラダ","チーズ","ワイン","ビール",
@@ -635,7 +644,7 @@ async function aiExtract(text){
 - 不確定是不是專有名詞的，不要收。寧可少收，不要誤收。
 - 以下這類一律排除：王都、城門、冒険者、魔法使い、騎士、ギルド、宿屋、酒場、市場、森、山、川、魔法、スキル、レベル、ステータス、アイテム、クエスト、モンスター、魔獣、ドラゴン（除非是某隻特定個體的名字）。
 - 只出現一次、且上下文看不出是特定人物／地點／組織／技能的，不要收。
-- 人名與地名音譯成中文；技能與稱號意譯。
+- 人名與地名音譯成中文；技能與稱號意譯。譯名不要加括號註解（如「放火魔之家（佈告）」這種寫法禁止），只給譯名本身。
 只輸出 JSON 陣列，不要任何說明。格式：[{"ja":"日文原名","zh":"建議的繁體中文譯名"}]
 最多 30 個，依重要性排序。`;
   const engine = $("engine").value;
@@ -645,7 +654,7 @@ async function aiExtract(text){
   const m = out.match(/\[[\s\S]*\]/);
   if(!m) throw new Error("AI 回傳格式無法解析");
   return JSON.parse(m[0]).filter(x=>x.ja).slice(0, 30)
-    .map(x=>({ ja: String(x.ja).trim(), zh: String(x.zh||"").trim(), n: null, score: 3 }))
+    .map(x=>({ ja: cleanName(x.ja), zh: cleanName(x.zh), n: null, score: 3 }))
     .filter(x=>!KATA_STOP.has(x.ja) && !COMMON_ZH.has(x.zh));
 }
 let candData = [];
@@ -714,7 +723,7 @@ $("addCandidates").onclick = ()=>{
       const [a,b] = tr.querySelectorAll("input");
       if(!a.value.trim() && !b.value.trim()) tr.remove();
     });
-    addGlossRow(candData[i].ja, zh); added++;
+    addGlossRow(cleanName(candData[i].ja), cleanName(zh)); added++;
   });
   saveGloss(); refreshPrompt();
   $("candidates").style.display = "none";
@@ -810,7 +819,7 @@ async function aiSuggest(names){
 判斷重點：
 - 從上下文推斷角色的性別、年齡、身分、與其他角色的關係，音譯選字要符合（例如女性角色用莉、娜、亞等字，男性用克、特、恩等字）。
 - 從上下文推斷地名、組織、技能的性質（例如是王都、學園、騎士團還是魔法技能），意譯要貼合世界觀。
-- 稱號與技能名意譯，人名與地名音譯；譯名長度適中，方便閱讀。
+- 稱號與技能名意譯，人名與地名音譯；譯名長度適中，方便閱讀；不要加括號註解，只給譯名本身。
 只輸出 JSON 陣列，不要說明。格式：[{"ja":"日文原名","zh":"推薦譯名","reason":"一句話說明判斷依據"}]`;
   const engine = $("engine").value;
   const call = engine === "gemini" ? callGemini : callOpenAI;
@@ -818,7 +827,7 @@ async function aiSuggest(names){
   const out = await withRetry(()=>call(prompt, items, aborter.signal));
   const m = out.match(/\[[\s\S]*\]/);
   if(!m) throw new Error("AI 回傳格式無法解析");
-  return Object.fromEntries(JSON.parse(m[0]).map(x=>[x.ja, x.zh]));
+  return Object.fromEntries(JSON.parse(m[0]).map(x=>[x.ja, cleanName(x.zh)]));
 }
 $("suggestBtn").onclick = async ()=>{
   const st = $("extractStatus");
@@ -841,7 +850,7 @@ $("suggestBtn").onclick = async ()=>{
     let filled = 0;
     targets.forEach(([a,b])=>{
       const ja = a.value.trim();
-      const zh = map[ja] || suggestName(ja);
+      const zh = cleanName(map[ja] || suggestName(ja));
       if(zh){ b.value = zh; filled++; }
     });
     saveGloss(); refreshPrompt();
