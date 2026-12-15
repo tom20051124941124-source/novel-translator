@@ -1206,11 +1206,15 @@ function parseRankingMarkdown(md){
   return out;
 }
 
+
+/* 內建排行榜快照（2026-12-15 自なろう官方 API 抓取，API 抓不到時顯示） */
+const RANK_SNAPSHOT = [{"code": "n3289ds", "title": "異世界のんびり農家", "writer": "内藤騎之介"}, {"code": "n2267be", "title": "Ｒｅ：ゼロから始める異世界生活", "writer": "鼠色猫/長月達平"}, {"code": "n3225mv", "title": "【書籍化・コミカライズ企画進行中】心の声がだだ漏れのモブ令嬢、推したちに全部筒抜けなんて知らない～どうせ17歳で死ぬので～", "writer": "なち"}, {"code": "n7787eq", "title": "魔導具師ダリヤはうつむかない", "writer": "甘岸久弥"}, {"code": "n9636x", "title": "薬屋のひとりごと", "writer": "日向夏"}, {"code": "n3629mz", "title": "生活魔法しか使えない辺境貴族の末っ子、前世の職業病で安全対策をしすぎて領地が最強の要塞都市になる", "writer": "Ruka"}, {"code": "n5577ms", "title": "潔く身を引いて、穏やかな学院生活を送りたい！【電子書籍化進行中】", "writer": "うた"}, {"code": "n4069jg", "title": "左遷錬金術師の辺境暮らし　～元エリートは二度目の人生も失敗したので辺境でのんびりとやり直すことにしました～ ", "writer": "出雲大吉"}, {"code": "n8733gf", "title": "お気楽領主の楽しい領地防衛  〜生産系魔術で名もなき村を最強の城塞都市に〜", "writer": "赤池宗"}, {"code": "n7673ff", "title": "【10月アニメ化】転生した大聖女は、聖女であることをひた隠す", "writer": "十夜"}, {"code": "n6169dz", "title": "シャングリラ・フロンティア〜クソゲーハンター、神ゲーに挑まんとす〜", "writer": "硬梨菜"}, {"code": "n1314hd", "title": "魔術師クノンは見えている", "writer": "南野海風"}, {"code": "n6093en", "title": "嘆きの亡霊は引退したい　〜最弱ハンターは英雄の夢を見る〜【Web版】", "writer": "槻影"}, {"code": "n3604nc", "title": "証拠はなにもないので、慰謝料は請求しません。安心して二人で幸せになってください。", "writer": "ふまさ"}, {"code": "n5662mw", "title": "病弱設定の義妹が「おねぇさまばっかりズルい！」と喚くので、全部くれてやった【連載版始めてます】", "writer": "笛路　@書籍・コミカライズ進行中"}, {"code": "n2819ha", "title": "魔女と傭兵", "writer": "超法規的かえる"}, {"code": "n0005nc", "title": "《12/10追記》お姉様を泣かせたので、王様にお手紙を書きました！～五歳の幼女は、知らないうちに侯爵家を没落させていたようです～", "writer": "乾燥しいたけ"}, {"code": "n0830nc", "title": "夫にも子どもにもいらないと言われましたので、異世界生活を終了します。（ショート版）", "writer": "鷹居鈴野"}, {"code": "n2668nc", "title": "愛のない結婚の成れの果て", "writer": "もこもこハダカデバネズミ"}, {"code": "n0063lr", "title": "もし、社畜が異世界の第三王子に転生したら【連載版】【書籍化】", "writer": "りな"}];
+const RANK_SNAPSHOT_DATE = "2026-12-15";
 function fetchRankingApi(order){
   return new Promise((resolve, reject)=>{
     const cb = "ntRankCb" + Date.now();
     const script = document.createElement("script");
-    const timer = setTimeout(()=>{ cleanup(); reject(new Error("timeout")); }, 15000);
+    const timer = setTimeout(()=>{ cleanup(); reject(new Error("timeout")); }, 10000);
     function cleanup(){ clearTimeout(timer); delete window[cb]; script.remove(); }
     window[cb] = data=>{
       cleanup();
@@ -1271,14 +1275,19 @@ $("loadRank").onclick = async ()=>{
       ];
       for(const {u, parse} of attempts){
         try{
-          const r = await fetch(u);
+          const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
           if(!r.ok) continue;
           list = parse(await r.text());
           if(list.length >= 5) break;
         }catch(e){}
       }
     }
-    if(list.length < 5) throw new Error("empty");
+    if(list.length < 5){
+      renderRanking(RANK_SNAPSHOT, true);
+      st.textContent = `顯示內建排行榜快照（${RANK_SNAPSHOT_DATE} 抓取，官方 API 暫時連不上）。`;
+      st.className = "status ok";
+      return;
+    }
     localStorage.setItem("nt_ranking", JSON.stringify({ list, at: Date.now() }));
     renderRanking(list, false);
     st.textContent = `✅ 已載入官方「${orderName}」排行榜前 ${list.length} 名。`;
@@ -1296,6 +1305,8 @@ $("loadRank").onclick = async ()=>{
   try{
     const cached = JSON.parse(localStorage.getItem("nt_ranking"));
     if(cached && cached.list.length) renderRanking(cached.list, true);
+    else { renderRanking(RANK_SNAPSHOT, true);
+      $("rankStatus").textContent = `內建排行榜快照（${RANK_SNAPSHOT_DATE}），按「載入熱門排行榜」抓最新。`; }
   }catch(e){}
 })();
 
