@@ -430,6 +430,9 @@ async function fetchNovel(url){
   // 純前端受 CORS 限制：直連失敗後依序嘗試公開代理通道
   const enc = encodeURIComponent(url);
   const attempts = [
+    { u: "https://proxy.cors.dev/" + url, parse: extractFromHtml },
+    { u: "https://cors.tools/proxy?url=" + enc, parse: extractFromHtml },
+    { u: "https://thingproxy.freeboard.io/fetch/" + url, parse: extractFromHtml },
     { u: "https://r.jina.ai/" + url, parse: extractFromMarkdown },
     { u: "https://cors.eu.org/" + url, parse: extractFromHtml },
     { u: "https://api.allorigins.win/raw?url=" + enc, parse: extractFromHtml },
