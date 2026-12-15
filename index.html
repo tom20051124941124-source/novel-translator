@@ -1343,6 +1343,37 @@ async function loadRankPage(){
     }
   }finally{ $("loadRank").disabled = false; }
 }
+
+/* 小說標題中文名：快取 + AI 自動補齊 */
+function loadZhCache(){
+  try{ return JSON.parse(localStorage.getItem("nt_title_zh")) || {}; }
+  catch(e){ return {}; }
+}
+async function fillTitleZh(list){
+  const cache = loadZhCache();
+  let changed = false;
+  list.forEach(n=>{ if(!n.zh && cache[n.code]){ n.zh = cache[n.code]; changed = true; } });
+  const missing = list.filter(n=>!n.zh);
+  if(missing.length && $("apiKey").value.trim() && $("engine").value !== "demo"){
+    try{
+      const prompt = `把以下日文小說標題翻成繁體中文。去掉【】裡的宣傳字（如書籍化、アニメ化、発売中），只翻標題本體。只輸出 JSON 陣列：[{"ja":"原標題","zh":"中文標題"}]`;
+      const engine = $("engine").value;
+      const call = engine === "gemini" ? callGemini : callOpenAI;
+      aborter = new AbortController();
+      const out = await withRetry(()=>call(prompt,
+        missing.map(n=>n.title).join("\n"), aborter.signal));
+      const m = out.match(/\[[\s\S]*\]/);
+      if(m){
+        const map = Object.fromEntries(JSON.parse(m[0]).map(x=>[x.ja, cleanName(x.zh)]));
+        missing.forEach(n=>{
+          if(map[n.title]){ n.zh = map[n.title]; cache[n.code] = n.zh; changed = true; }
+        });
+        localStorage.setItem("nt_title_zh", JSON.stringify(cache));
+      }
+    }catch(e){}
+  }
+  return changed;
+}
 let rankData = [];
 function renderRanking(list, cached){
   rankData = list;
@@ -1361,6 +1392,12 @@ function renderRanking(list, cached){
     ? "顯示上次抓到的排行榜（官方網站暫時抓不到，稍後再試）。"
     : `✅ 已載入官方排行榜前 ${list.length} 名。`;
   $("rankStatus").className = "status ok";
+  if(list.some(n=>!n.zh) && !list._zhTried){
+    list._zhTried = true;
+    fillTitleZh(list).then(changed=>{
+      if(changed && rankData === list) renderRanking(list, cached);
+    });
+  }
 }
 async function fetchEpisodeCount(code){
   // 官方 API JSONP 查總話數
