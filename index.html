@@ -767,13 +767,35 @@ function suggestName(ja){
   // 漢字詞：逐字換成繁體／意譯
   return [...ja.replace(/の/g,"")].map(ch => KANJI_ZH[ch] || ch).join("");
 }
+function contextSnippets(name, text, max=2){
+  const out = [];
+  let idx = 0;
+  while(out.length < max){
+    const i = text.indexOf(name, idx);
+    if(i === -1) break;
+    out.push(text.slice(Math.max(0, i-60), i + name.length + 60).replace(/\n+/g, " "));
+    idx = i + name.length;
+  }
+  return out;
+}
 async function aiSuggest(names){
-  const prompt = `為以下日文專有名詞推薦繁體中文譯名。人名與地名音譯，技能與稱號意譯。
-只輸出 JSON 陣列，不要說明。格式：[{"ja":"日文原名","zh":"推薦譯名"}]`;
+  const source = $("source").value;
+  const items = names.map(ja=>{
+    const ctx = contextSnippets(ja, source);
+    return `【${ja}】` + (ctx.length
+      ? "\n上下文：" + ctx.map(c=>"「"+c+"」").join("\n")
+      : "\n（原文中找不到出現位置）");
+  }).join("\n\n");
+  const prompt = `你是日文小說譯者。以下每個專有名詞都附上它在原文中的上下文，請先讀上下文再推薦繁體中文譯名。
+判斷重點：
+- 從上下文推斷角色的性別、年齡、身分、與其他角色的關係，音譯選字要符合（例如女性角色用莉、娜、亞等字，男性用克、特、恩等字）。
+- 從上下文推斷地名、組織、技能的性質（例如是王都、學園、騎士團還是魔法技能），意譯要貼合世界觀。
+- 稱號與技能名意譯，人名與地名音譯；譯名長度適中，方便閱讀。
+只輸出 JSON 陣列，不要說明。格式：[{"ja":"日文原名","zh":"推薦譯名","reason":"一句話說明判斷依據"}]`;
   const engine = $("engine").value;
   const call = engine === "gemini" ? callGemini : callOpenAI;
   aborter = new AbortController();
-  const out = await call(prompt, names.join("\n"), aborter.signal);
+  const out = await withRetry(()=>call(prompt, items, aborter.signal));
   const m = out.match(/\[[\s\S]*\]/);
   if(!m) throw new Error("AI 回傳格式無法解析");
   return Object.fromEntries(JSON.parse(m[0]).map(x=>[x.ja, x.zh]));
@@ -793,7 +815,7 @@ $("suggestBtn").onclick = async ()=>{
   try{
     let map = {};
     if(useAI){
-      st.textContent = "AI 推薦譯名中…"; st.className = "status";
+      st.textContent = "AI 讀上下文推薦譯名中…"; st.className = "status";
       map = await aiSuggest(targets.map(([a])=>a.value.trim()));
     }
     let filled = 0;
@@ -803,7 +825,7 @@ $("suggestBtn").onclick = async ()=>{
       if(zh){ b.value = zh; filled++; }
     });
     saveGloss(); refreshPrompt();
-    st.textContent = `✅ 已推薦 ${filled} 個譯名${useAI ? "（AI 推薦）" : "（音譯規則）"}，不滿意可以直接改。`;
+    st.textContent = `✅ 已推薦 ${filled} 個譯名${useAI ? "（AI 依上下文推薦）" : "（音譯規則，未讀上下文）"}，不滿意可以直接改。`;
     st.className = "status ok";
   }catch(e){
     targets.forEach(([a,b])=>{ b.value = suggestName(a.value.trim()); });
