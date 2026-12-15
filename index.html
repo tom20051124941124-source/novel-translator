@@ -65,6 +65,23 @@
   footer{max-width:1080px;margin:0 auto;padding:0 16px 40px;color:var(--muted);font-size:13px}
   details summary{cursor:pointer;color:var(--accent);font-size:14.5px}
   code{background:#efe8d8;border-radius:4px;padding:1px 5px;font-size:13px}
+
+  /* 直書翻頁模式 */
+  #bookMode{display:none;position:fixed;inset:0;background:#f3ecdc;z-index:50;
+    flex-direction:column}
+  #bookMode.open{display:flex}
+  #bookBar{display:flex;gap:8px;align-items:center;justify-content:space-between;
+    padding:10px 14px;background:#3a2c20;color:#fdf6ea}
+  #bookBar .title{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bookPage{flex:1;writing-mode:vertical-rl;text-orientation:mixed;
+    padding:28px 34px;overflow:hidden;line-height:1.9;letter-spacing:.04em;
+    font-family:"Noto Serif TC","Songti TC",serif;color:#2b2620}
+  #bookPage p{margin:0 0 0 1.2em;text-indent:1em}
+  #bookNav{display:flex;gap:10px;align-items:center;justify-content:center;
+    padding:12px;background:#e9dfc9}
+  .rank-item{display:flex;gap:10px;align-items:baseline;padding:8px 10px;
+    border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff}
+  .rank-num{font-weight:700;color:var(--accent);min-width:2em;text-align:center}
 </style>
 </head>
 <body>
@@ -75,6 +92,19 @@
 </header>
 
 <main>
+
+  <!-- 熱門小說推薦 -->
+  <section class="card" id="ranking">
+    <h2>🔥 官方熱門小說推薦</h2>
+    <p class="hint" style="margin-top:0">來自「小説家になろう」官方排行榜。點「帶入第一話」會把網址填到下方，
+      再按抓取或用書籤帶正文進來翻譯。</p>
+    <div class="row">
+      <button id="loadRank" class="ghost">載入熱門排行榜</button>
+      <a class="hint" href="https://yomou.syosetu.com/rank/top/" target="_blank" rel="noopener">在官方網站看完整排行榜 ↗</a>
+    </div>
+    <div class="status" id="rankStatus"></div>
+    <div id="rankList" style="margin-top:8px"></div>
+  </section>
   <!-- 步驟 1：取得原文 -->
   <section class="card">
     <h2><span class="step">1</span>取得原文</h2>
@@ -183,6 +213,7 @@
       <button class="ghost small" id="fontPlus">字體 ＋</button>
       <button class="ghost small" id="copyBtn">複製中文譯文</button>
       <button class="ghost small" id="downloadBtn">下載 .txt</button>
+      <button class="small" id="bookBtn">📕 直書翻頁模式</button>
     </div>
     <div id="paras"></div>
   </section>
@@ -206,6 +237,23 @@
   </section>
 </main>
 
+
+<div id="bookMode">
+  <div id="bookBar">
+    <span class="title" id="bookTitle">直書翻頁模式</span>
+    <span>
+      <button class="ghost small" id="bookFontMinus">字體 −</button>
+      <button class="ghost small" id="bookFontPlus">字體 ＋</button>
+      <button class="small" id="bookClose">關閉 ✕</button>
+    </span>
+  </div>
+  <div id="bookPage"></div>
+  <div id="bookNav">
+    <button id="bookNext">← 下一頁</button>
+    <span id="bookInfo" class="hint"></span>
+    <button id="bookPrev" class="ghost">上一頁 →</button>
+  </div>
+</div>
 <footer>
   本工具僅供個人閱讀與學習使用；翻譯結果的著作權歸原作者所有，請勿公開散布譯文。
   API 金鑰僅儲存在本機瀏覽器（localStorage），翻譯請求由你的瀏覽器直接送往你選擇的 AI 服務商。
@@ -1050,6 +1098,167 @@ function saveDraft(){
     if(d.url) $("url").value = d.url;
     if(d.source && !$("source").value){ $("source").value = d.source; updateCount(); }
     if(d.title) $("noteTitle").value = d.title;
+  }catch(e){}
+})();
+
+
+/* ---------- 直書翻頁模式（直排、右到左） ---------- */
+let bookPages = [], bookIndex = 0, bookSize = 19;
+function paginateBook(){
+  const paras = lastResult.map(r=>r.zh).filter(z=>z && z !== "（尚未翻譯）");
+  const w = Math.min(window.innerWidth, 1100), h = window.innerHeight - 170;
+  const cols = Math.max(4, Math.floor((w - 68) / (bookSize * 1.95)));
+  const perCol = Math.max(8, Math.floor((h - 56) / (bookSize * 1.95)));
+  const capacity = Math.floor(cols * perCol * 0.82);
+  bookPages = [];
+  let page = [], used = 0;
+  const pushPage = ()=>{ if(page.length){ bookPages.push(page); page = []; used = 0; } };
+  for(const para of paras){
+    let rest = para;
+    while(rest.length){
+      const room = capacity - used;
+      if(room <= 0){ pushPage(); continue; }
+      if(rest.length <= room){ page.push(rest); used += rest.length + perCol; rest = ""; }
+      else{
+        // 在標點附近斷頁，避免切在詞中間
+        let cut = room;
+        const slice = rest.slice(0, room);
+        const punct = Math.max(slice.lastIndexOf("。"), slice.lastIndexOf("」"),
+                               slice.lastIndexOf("、"), slice.lastIndexOf("！"), slice.lastIndexOf("？"));
+        if(punct > room * 0.6) cut = punct + 1;
+        page.push(rest.slice(0, cut)); rest = rest.slice(cut);
+        pushPage();
+      }
+    }
+  }
+  pushPage();
+  if(!bookPages.length) bookPages = [["（還沒有譯文，先完成翻譯再進入直書模式）"]];
+}
+function renderBook(){
+  const page = bookPages[bookIndex] || [];
+  $("bookPage").style.fontSize = bookSize + "px";
+  $("bookPage").innerHTML = page.map(t=>
+    `<p>${highlightGloss(t)}</p>`).join("");
+  $("bookInfo").textContent = `第 ${bookIndex+1} / ${bookPages.length} 頁`;
+  $("bookNext").disabled = bookIndex >= bookPages.length - 1;
+  $("bookPrev").disabled = bookIndex <= 0;
+}
+$("bookBtn").onclick = ()=>{
+  if(!lastResult.some(r=>r.zh && r.zh !== "（尚未翻譯）")){
+    alert("還沒有譯文，先完成翻譯再進入直書翻頁模式。"); return;
+  }
+  $("bookTitle").textContent = $("noteTitle").value.trim() || "直書翻頁模式";
+  $("bookMode").classList.add("open");
+  paginateBook(); bookIndex = 0; renderBook();
+};
+$("bookClose").onclick = ()=>$("bookMode").classList.remove("open");
+$("bookNext").onclick = ()=>{ if(bookIndex < bookPages.length-1){ bookIndex++; renderBook(); } };
+$("bookPrev").onclick = ()=>{ if(bookIndex > 0){ bookIndex--; renderBook(); } };
+$("bookFontPlus").onclick = ()=>{ bookSize = Math.min(28, bookSize+1); paginateBook();
+  bookIndex = Math.min(bookIndex, bookPages.length-1); renderBook(); };
+$("bookFontMinus").onclick = ()=>{ bookSize = Math.max(14, bookSize-1); paginateBook();
+  bookIndex = Math.min(bookIndex, bookPages.length-1); renderBook(); };
+document.addEventListener("keydown", e=>{
+  if(!$("bookMode").classList.contains("open")) return;
+  if(e.key === "ArrowLeft" || e.key === " ") $("bookNext").click();
+  if(e.key === "ArrowRight") $("bookPrev").click();
+  if(e.key === "Escape") $("bookClose").click();
+});
+let touchX = null;
+$("bookPage").addEventListener("touchstart", e=>{ touchX = e.touches[0].clientX; }, {passive:true});
+$("bookPage").addEventListener("touchend", e=>{
+  if(touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if(dx < -50) $("bookNext").click();       // 左滑 = 下一頁（右到左閱讀）
+  if(dx > 50) $("bookPrev").click();
+  touchX = null;
+}, {passive:true});
+
+/* ---------- 官方熱門小說推薦 ---------- */
+function parseRankingHtml(html){
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const seen = new Set(), out = [];
+  doc.querySelectorAll('a[href*="ncode.syosetu.com/n"]').forEach(a=>{
+    const m = a.href.match(/ncode\.syosetu\.com\/(n[0-9a-z]+)/i);
+    const title = a.textContent.trim();
+    if(!m || !title || title.length < 2 || seen.has(m[1])) return;
+    if(/^(次へ|前へ|目次|ブックマーク|評価|感想)/.test(title)) return;
+    seen.add(m[1]);
+    out.push({ code: m[1].toLowerCase(), title });
+  });
+  return out.slice(0, 20);
+}
+function parseRankingMarkdown(md){
+  const seen = new Set(), out = [];
+  const re = /\[([^\]]{2,80})\]\((?:https?:\/\/)?ncode\.syosetu\.com\/(n[0-9a-z]+)[^)]*\)/gi;
+  let m;
+  while((m = re.exec(md)) && out.length < 20){
+    const code = m[2].toLowerCase(), title = m[1].trim();
+    if(seen.has(code) || /^(次へ|前へ|目次)/.test(title)) continue;
+    seen.add(code); out.push({ code, title });
+  }
+  return out;
+}
+function renderRanking(list, cached){
+  $("rankList").innerHTML = list.map((n,i)=>`
+    <div class="rank-item">
+      <span class="rank-num">${i+1}</span>
+      <span class="grow">${n.title.replace(/</g,"&lt;")}</span>
+      <button class="ghost small" data-code="${n.code}" data-title="${n.title.replace(/"/g,"&quot;")}">帶入第一話</button>
+      <a class="hint" href="https://ncode.syosetu.com/${n.code}/" target="_blank" rel="noopener">官方頁 ↗</a>
+    </div>`).join("");
+  $("rankStatus").textContent = cached
+    ? "顯示上次抓到的排行榜（官方網站暫時抓不到，稍後再試）。"
+    : `✅ 已載入官方排行榜前 ${list.length} 名。`;
+  $("rankStatus").className = "status ok";
+}
+$("rankList").addEventListener("click", e=>{
+  const btn = e.target.closest("button[data-code]"); if(!btn) return;
+  $("url").value = `https://ncode.syosetu.com/${btn.dataset.code}/1/`;
+  $("noteTitle").value = btn.dataset.title + " 第1話";
+  saveDraft();
+  $("fetchStatus").textContent = "已帶入第一話網址，按「抓取原文」試試；抓不到就到官方頁用書籤或複製正文。";
+  $("fetchStatus").className = "status ok";
+  $("url").scrollIntoView({ behavior: "smooth" });
+});
+$("loadRank").onclick = async ()=>{
+  const st = $("rankStatus");
+  const rankUrl = "https://yomou.syosetu.com/rank/top/";
+  const enc = encodeURIComponent(rankUrl);
+  const attempts = [
+    { u: "https://r.jina.ai/" + rankUrl, parse: parseRankingMarkdown },
+    { u: "https://api.allorigins.win/raw?url=" + enc, parse: parseRankingHtml },
+    { u: "https://api.codetabs.com/v1/proxy?quest=" + enc, parse: parseRankingHtml }
+  ];
+  $("loadRank").disabled = true;
+  st.textContent = "向官方排行榜抓取中…"; st.className = "status";
+  try{
+    let list = [];
+    for(const {u, parse} of attempts){
+      try{
+        const r = await fetch(u);
+        if(!r.ok) continue;
+        list = parse(await r.text());
+        if(list.length >= 5) break;
+      }catch(e){}
+    }
+    if(list.length < 5) throw new Error("empty");
+    localStorage.setItem("nt_ranking", JSON.stringify({ list, at: Date.now() }));
+    renderRanking(list, false);
+  }catch(e){
+    try{
+      const cached = JSON.parse(localStorage.getItem("nt_ranking"));
+      if(cached && cached.list.length){ renderRanking(cached.list, true); return; }
+    }catch(_){}
+    st.textContent = "❌ 官方排行榜暫時抓不到（跨網域限制），可以點上方連結到官方網站看，再把想看的話數網址貼到下方。";
+    st.className = "status err";
+  }finally{ $("loadRank").disabled = false; }
+};
+// 開頁時先顯示上次的排行榜快取
+(function(){
+  try{
+    const cached = JSON.parse(localStorage.getItem("nt_ranking"));
+    if(cached && cached.list.length) renderRanking(cached.list, true);
   }catch(e){}
 })();
 
