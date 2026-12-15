@@ -108,6 +108,8 @@
       <button id="addGloss" class="ghost small">＋ 新增一列</button>
       <button id="presetGloss" class="ghost small">載入範例對照表</button>
       <button id="extractBtn" class="ghost small">🔍 自動抓取專有名詞</button>
+      <button id="suggestBtn" class="ghost small">✨ 推薦譯名（填空白欄）</button>
+      <button id="clearGloss" class="del small">🗑 一鍵清空對照表</button>
       <button id="exportGloss" class="ghost small">匯出 JSON</button>
       <label class="ghost small" style="margin:0;border:1px solid var(--accent);border-radius:10px;
              padding:6px 12px;color:var(--accent);cursor:pointer;font-size:13.5px">
@@ -691,6 +693,109 @@ $("addCandidates").onclick = ()=>{
   $("extractStatus").className = "status ok";
 };
 $("closeCandidates").onclick = ()=>{ $("candidates").style.display = "none"; };
+
+
+/* ---------- 一鍵清空 + 推薦譯名 ---------- */
+$("clearGloss").onclick = ()=>{
+  if(!glossRows().length){ $("extractStatus").textContent = "對照表已經是空的。"; return; }
+  if(!confirm("確定要刪除對照表裡的全部專有名詞紀錄嗎？此動作無法復原。")) return;
+  $("glossBody").innerHTML = "";
+  addGlossRow();
+  saveGloss(); refreshPrompt();
+  $("extractStatus").textContent = "✅ 對照表已清空。";
+  $("extractStatus").className = "status ok";
+};
+
+/* 片假名音譯表（人名／地名常用字） */
+const KANA_ZH = {
+  "キャ":"卡","キュ":"丘","キョ":"喬","シャ":"夏","シュ":"修","ショ":"肖",
+  "チャ":"查","チュ":"秋","チョ":"喬","ニャ":"妮亞","ニュ":"紐","ニョ":"妮歐",
+  "ヒャ":"希亞","ヒュ":"休","ヒョ":"希歐","ミャ":"米亞","ミュ":"繆","ミョ":"米歐",
+  "リャ":"莉亞","リュ":"流","リョ":"莉歐","ギャ":"加","ギュ":"久","ギョ":"喬",
+  "ジャ":"賈","ジュ":"朱","ジョ":"喬","ヂャ":"賈","ヂュ":"朱","ヂョ":"喬",
+  "ビャ":"比亞","ビュ":"比尤","ビョ":"比歐","ピャ":"皮亞","ピュ":"皮尤","ピョ":"皮歐",
+  "リア":"莉亞","ティア":"蒂亞","ディア":"迪亞","ミア":"米亞","ニア":"妮亞","シア":"希亞","ファ":"法","フィ":"菲","フェ":"費","フォ":"佛","ウィ":"威","ウェ":"韋","ウォ":"沃",
+  "ヴァ":"瓦","ヴィ":"維","ヴェ":"維","ヴォ":"沃","ツァ":"察","ツィ":"茲","ツェ":"策","ツォ":"措",
+  "ティ":"蒂","ディ":"迪","トゥ":"圖","ドゥ":"杜","チェ":"切","ジェ":"傑","シェ":"謝",
+  "ア":"阿","イ":"伊","ウ":"烏","エ":"艾","オ":"歐","カ":"卡","キ":"奇","ク":"庫","ケ":"克","コ":"科",
+  "サ":"薩","シ":"希","ス":"蘇","セ":"塞","ソ":"索","タ":"塔","チ":"奇","ツ":"茲","テ":"特","ト":"托",
+  "ナ":"那","ニ":"尼","ヌ":"努","ネ":"內","ノ":"諾","ハ":"哈","ヒ":"希","フ":"芙","ヘ":"赫","ホ":"霍",
+  "マ":"瑪","ミ":"米","ム":"穆","メ":"梅","モ":"莫","ヤ":"亞","ユ":"尤","ヨ":"約",
+  "ラ":"拉","リ":"莉","ル":"魯","レ":"蕾","ロ":"羅","ワ":"瓦","ヲ":"沃","ン":"恩",
+  "ガ":"加","ギ":"吉","グ":"古","ゲ":"蓋","ゴ":"戈","ザ":"扎","ジ":"吉","ズ":"茲","ゼ":"澤","ゾ":"佐",
+  "ダ":"達","ヂ":"吉","ヅ":"茲","デ":"德","ド":"多","バ":"巴","ビ":"比","ブ":"布","ベ":"貝","ボ":"波",
+  "パ":"帕","ピ":"皮","プ":"普","ペ":"佩","ポ":"波","ヴ":"維"
+};
+const KANJI_ZH = { "団":"團","学":"學","会":"會","国":"國","竜":"龍","剣":"劍","姫":"姬",
+  "様":"大人","殿":"殿下","戦":"戰","闘":"鬥","魔":"魔","聖":"聖","騎":"騎","士":"士",
+  "王":"王","都":"都","城":"城","塔":"塔","森":"森","島":"島","町":"町","村":"村",
+  "山":"山","川":"川","湖":"湖","港":"港","大":"大","陸":"陸","帝":"帝","教":"教",
+  "神":"神","女":"女","勇":"勇","者":"者","炎":"火焰","氷":"冰","雷":"雷","風":"風",
+  "光":"光","闇":"暗","黒":"黑","白":"白","赤":"紅","青":"青","銀":"銀","金":"金" };
+function suggestName(ja){
+  if(/^[ァ-ヶー・]+$/.test(ja)){
+    let out = "", i = 0;
+    let t = ja.replace(/・/g, "");
+    // 常見字尾音譯修正
+    t = t.replace(/ト$/, "特").replace(/ス$/, "斯").replace(/ク$/, "克");
+    while(i < t.length){
+      const two = t.slice(i, i+2), one = t[i];
+      if(KANA_ZH[two]){ out += KANA_ZH[two]; i += 2; }
+      else if(one === "ー" || one === "ッ"){ i++; }
+      else if(KANA_ZH[one]){ out += KANA_ZH[one]; i++; }
+      else if(/[一-龥]/.test(one)){ out += one; i++; }
+      else i++;
+    }
+    return out;
+  }
+  // 漢字詞：逐字換成繁體／意譯
+  return [...ja.replace(/の/g,"")].map(ch => KANJI_ZH[ch] || ch).join("");
+}
+async function aiSuggest(names){
+  const prompt = `為以下日文專有名詞推薦繁體中文譯名。人名與地名音譯，技能與稱號意譯。
+只輸出 JSON 陣列，不要說明。格式：[{"ja":"日文原名","zh":"推薦譯名"}]`;
+  const engine = $("engine").value;
+  const call = engine === "gemini" ? callGemini : callOpenAI;
+  aborter = new AbortController();
+  const out = await call(prompt, names.join("\n"), aborter.signal);
+  const m = out.match(/\[[\s\S]*\]/);
+  if(!m) throw new Error("AI 回傳格式無法解析");
+  return Object.fromEntries(JSON.parse(m[0]).map(x=>[x.ja, x.zh]));
+}
+$("suggestBtn").onclick = async ()=>{
+  const st = $("extractStatus");
+  const rows = [...$("glossBody").querySelectorAll("tr")];
+  const targets = rows.map(tr=>tr.querySelectorAll("input"))
+    .filter(([a,b])=>a.value.trim() && !b.value.trim());
+  if(!targets.length){
+    st.textContent = "沒有空白的譯名欄位。先加入專有名詞，或把想重填的譯名清空再按推薦。";
+    st.className = "status"; return;
+  }
+  const engine = $("engine").value;
+  const useAI = engine !== "demo" && $("apikey").value.trim();
+  $("suggestBtn").disabled = true;
+  try{
+    let map = {};
+    if(useAI){
+      st.textContent = "AI 推薦譯名中…"; st.className = "status";
+      map = await aiSuggest(targets.map(([a])=>a.value.trim()));
+    }
+    let filled = 0;
+    targets.forEach(([a,b])=>{
+      const ja = a.value.trim();
+      const zh = map[ja] || suggestName(ja);
+      if(zh){ b.value = zh; filled++; }
+    });
+    saveGloss(); refreshPrompt();
+    st.textContent = `✅ 已推薦 ${filled} 個譯名${useAI ? "（AI 推薦）" : "（音譯規則）"}，不滿意可以直接改。`;
+    st.className = "status ok";
+  }catch(e){
+    targets.forEach(([a,b])=>{ b.value = suggestName(a.value.trim()); });
+    saveGloss(); refreshPrompt();
+    st.textContent = "AI 推薦失敗（" + e.message + "），已改用音譯規則填入。";
+    st.className = "status err";
+  }finally{ $("suggestBtn").disabled = false; aborter = null; }
+};
 
 /* ---------- 筆記本與分次翻譯 ---------- */
 const NOTE_KEY = "nt_notebook";
