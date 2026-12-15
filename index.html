@@ -189,7 +189,9 @@
     <div class="status" id="fetchStatus"></div>
     <p class="hint">抓取失敗時（網站阻擋跨網域存取）有兩個備案：① 打開小說頁面全選複製正文，貼到上方欄位；
       ② 把這個書籤拖到瀏覽器書籤列：<a id="bookmarklet" href="#">📖 帶正文到翻譯器</a>，
-      之後在小說話數頁面點它，正文會自動帶進工具。</p>
+      之後在小說話數頁面點它，正文會自動帶進工具。
+      iPad/iPhone：先把本頁加入書籤，再編輯該書籤、把網址換成
+      <button id="copyBookmarklet" class="ghost small">複製書籤程式碼</button> 貼上的內容即可。</p>
   </section>
 
   <!-- 步驟 2：專有名詞對照表 -->
@@ -399,8 +401,13 @@ function refreshPrompt(){ $("promptPreview").textContent = buildPrompt(); }
 /* ---------- 取得原文：自動抓取 ---------- */
 function extractFromHtml(html){
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const el = doc.querySelector(".p-novel__body, #novel_honbun, .novel_view, article");
-  if(!el) throw new Error("找不到正文區塊");
+  let el = doc.querySelector(".p-novel__body, #novel_honbun, .novel_view, article");
+  if(!el){
+    // 備援：找日文段落最多的區塊
+    const cands = [...doc.querySelectorAll("div, main, section")];
+    el = cands.sort((a,b)=>b.textContent.length-a.textContent.length)[0];
+    if(!el || !/[ぁ-ん]/.test(el.textContent)) throw new Error("找不到正文區塊");
+  }
   const paras = [...el.querySelectorAll("p")].map(p=>p.textContent.trim()).filter(Boolean);
   const text = (paras.length ? paras.join("\n\n") : el.textContent.trim());
   if(text.length < 20) throw new Error("抓到的內容太短");
@@ -423,21 +430,33 @@ async function fetchNovel(url){
   // 純前端受 CORS 限制：直連失敗後依序嘗試公開代理通道
   const enc = encodeURIComponent(url);
   const attempts = [
-    { u: url, parse: extractFromHtml },
     { u: "https://r.jina.ai/" + url, parse: extractFromMarkdown },
+    { u: "https://cors.eu.org/" + url, parse: extractFromHtml },
     { u: "https://api.allorigins.win/raw?url=" + enc, parse: extractFromHtml },
-    { u: "https://api.codetabs.com/v1/proxy?quest=" + enc, parse: extractFromHtml }
+    { u: "https://api.codetabs.com/v1/proxy?quest=" + enc, parse: extractFromHtml },
+    { u: "https://r.jina.ai/" + url, parse: extractFromMarkdown },
+    { u: url, parse: extractFromHtml }
   ];
   let lastErr;
   for(const {u, parse} of attempts){
     try{
-      const r = await fetch(u);
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
       if(!r.ok) throw new Error("HTTP " + r.status);
       return parse(await r.text());
     }catch(e){ lastErr = e; }
   }
   throw lastErr || new Error("抓取失敗");
 }
+$("copyBookmarklet").onclick = async ()=>{
+  try{
+    await navigator.clipboard.writeText($("bookmarklet").href);
+    $("fetchStatus").textContent = "✅ 書籤程式碼已複製，貼到書籤的網址欄位即可。";
+    $("fetchStatus").className = "status ok";
+  }catch(e){
+    $("fetchStatus").textContent = "複製失敗，請長按書籤連結複製網址。";
+    $("fetchStatus").className = "status err";
+  }
+};
 $("fetchBtn").onclick = async ()=>{
   const url = $("url").value.trim();
   const st = $("fetchStatus");
@@ -450,7 +469,7 @@ $("fetchBtn").onclick = async ()=>{
     st.textContent = `✅ 抓取成功${title ? "：" + title : ""}（共 ${text.length} 字），確認內容後即可翻譯。`;
     st.className = "status ok";
   }catch(e){
-    st.textContent = "❌ 自動抓取失敗（網站可能阻擋跨網域存取）。請打開該頁、全選複製正文，貼到下方欄位即可，翻譯功能不受影響。";
+    st.innerHTML = "❌ 自動抓取失敗（官方網站阻擋跨網域存取）。最穩的方法：用下方「📖 帶正文到翻譯器」書籤——在官方章節頁點書籤，正文會自動帶回來；或打開該頁複製正文貼到下方欄位。翻譯功能不受影響。";
     st.className = "status err";
   }finally{ $("fetchBtn").disabled = false; }
 };
