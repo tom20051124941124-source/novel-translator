@@ -99,6 +99,12 @@
     <p class="hint" style="margin-top:0">來自「小説家になろう」官方排行榜。點「帶入第一話」會把網址填到下方，
       再按抓取或用書籤帶正文進來翻譯。</p>
     <div class="row">
+      <select id="rankOrder" style="width:auto">
+        <option value="weekly">週間人氣</option>
+        <option value="hyoka">綜合評價</option>
+        <option value="favnovelcnt">收藏數</option>
+        <option value="new">最新更新</option>
+      </select>
       <button id="loadRank" class="ghost">載入熱門排行榜</button>
       <a class="hint" href="https://yomou.syosetu.com/rank/top/" target="_blank" rel="noopener">在官方網站看完整排行榜 ↗</a>
     </div>
@@ -1199,11 +1205,35 @@ function parseRankingMarkdown(md){
   }
   return out;
 }
+
+function fetchRankingApi(order){
+  return new Promise((resolve, reject)=>{
+    const cb = "ntRankCb" + Date.now();
+    const script = document.createElement("script");
+    const timer = setTimeout(()=>{ cleanup(); reject(new Error("timeout")); }, 15000);
+    function cleanup(){ clearTimeout(timer); delete window[cb]; script.remove(); }
+    window[cb] = data=>{
+      cleanup();
+      try{
+        const list = data.slice(1).map(x=>({
+          code: String(x.ncode).toLowerCase(),
+          title: x.title,
+          writer: x.writer || ""
+        })).filter(x=>x.code && x.title);
+        list.length ? resolve(list) : reject(new Error("empty"));
+      }catch(e){ reject(e); }
+    };
+    script.onerror = ()=>{ cleanup(); reject(new Error("load error")); };
+    script.src = "https://api.syosetu.com/novelapi/api/?out=jsonp&callback=" + cb
+      + "&order=" + order + "&lim=20&of=t-n-w";
+    document.head.appendChild(script);
+  });
+}
 function renderRanking(list, cached){
   $("rankList").innerHTML = list.map((n,i)=>`
     <div class="rank-item">
       <span class="rank-num">${i+1}</span>
-      <span class="grow">${n.title.replace(/</g,"&lt;")}</span>
+      <span class="grow">${n.title.replace(/</g,"&lt;")}${n.writer ? `<span class="hint">　${n.writer.replace(/</g,"&lt;")}</span>` : ""}</span>
       <button class="ghost small" data-code="${n.code}" data-title="${n.title.replace(/"/g,"&quot;")}">帶入第一話</button>
       <a class="hint" href="https://ncode.syosetu.com/${n.code}/" target="_blank" rel="noopener">官方頁 ↗</a>
     </div>`).join("");
@@ -1223,34 +1253,41 @@ $("rankList").addEventListener("click", e=>{
 });
 $("loadRank").onclick = async ()=>{
   const st = $("rankStatus");
-  const rankUrl = "https://yomou.syosetu.com/rank/top/";
-  const enc = encodeURIComponent(rankUrl);
-  const attempts = [
-    { u: "https://r.jina.ai/" + rankUrl, parse: parseRankingMarkdown },
-    { u: "https://api.allorigins.win/raw?url=" + enc, parse: parseRankingHtml },
-    { u: "https://api.codetabs.com/v1/proxy?quest=" + enc, parse: parseRankingHtml }
-  ];
+  const order = $("rankOrder").value;
+  const orderName = $("rankOrder").selectedOptions[0].textContent;
   $("loadRank").disabled = true;
-  st.textContent = "向官方排行榜抓取中…"; st.className = "status";
+  st.textContent = `向なろう官方 API 抓取「${orderName}」排行榜中…`; st.className = "status";
   try{
     let list = [];
-    for(const {u, parse} of attempts){
-      try{
-        const r = await fetch(u);
-        if(!r.ok) continue;
-        list = parse(await r.text());
-        if(list.length >= 5) break;
-      }catch(e){}
+    try{ list = await fetchRankingApi(order); }catch(e){}
+    if(list.length < 5){
+      // 備援：代理抓官方排行榜頁
+      const rankUrl = "https://yomou.syosetu.com/rank/top/";
+      const enc = encodeURIComponent(rankUrl);
+      const attempts = [
+        { u: "https://r.jina.ai/" + rankUrl, parse: parseRankingMarkdown },
+        { u: "https://cors.eu.org/" + rankUrl, parse: parseRankingHtml },
+        { u: "https://api.allorigins.win/raw?url=" + enc, parse: parseRankingHtml }
+      ];
+      for(const {u, parse} of attempts){
+        try{
+          const r = await fetch(u);
+          if(!r.ok) continue;
+          list = parse(await r.text());
+          if(list.length >= 5) break;
+        }catch(e){}
+      }
     }
     if(list.length < 5) throw new Error("empty");
     localStorage.setItem("nt_ranking", JSON.stringify({ list, at: Date.now() }));
     renderRanking(list, false);
+    st.textContent = `✅ 已載入官方「${orderName}」排行榜前 ${list.length} 名。`;
   }catch(e){
     try{
       const cached = JSON.parse(localStorage.getItem("nt_ranking"));
       if(cached && cached.list.length){ renderRanking(cached.list, true); return; }
     }catch(_){}
-    st.textContent = "❌ 官方排行榜暫時抓不到（跨網域限制），可以點上方連結到官方網站看，再把想看的話數網址貼到下方。";
+    st.textContent = "❌ 官方排行榜暫時抓不到，可以點上方連結到官方網站看，再把想看的話數網址貼到下方。";
     st.className = "status err";
   }finally{ $("loadRank").disabled = false; }
 };
