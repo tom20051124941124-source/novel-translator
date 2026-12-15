@@ -102,6 +102,35 @@
 
 <main>
 
+  <!-- 先填 API 金鑰 -->
+  <section class="card" id="keyCard">
+    <h2><span class="step">0</span>先填 API 金鑰</h2>
+    <p class="hint" style="margin-top:0">填好金鑰後，排行榜標題中文翻譯、專有名詞抓取與推薦譯名、全文翻譯都能用 AI。金鑰只存在你的瀏覽器。</p>
+    <div class="row">
+      <div class="grow">
+        <label for="engine">翻譯引擎</label>
+        <select id="engine">
+          <option value="gemini">Google Gemini API（推薦，有免費額度）</option>
+          <option value="groq">Groq API（免費額度大，推薦）</option>
+          <option value="openai">OpenAI 相容 API</option>
+          <option value="demo">範例模式（內建範例譯文，免金鑰）</option>
+        </select>
+      </div>
+      <div class="grow" id="modelWrap">
+        <label for="model">模型名稱</label>
+        <input type="text" id="model" value="gemini-3.5-flash-lite">
+      </div>
+    </div>
+    <div id="keyWrap">
+      <label for="apikey">API 金鑰（只存在你的瀏覽器，不會上傳到任何伺服器）</label>
+      <input type="password" id="apikey" placeholder="貼上你的 API 金鑰">
+      <p class="hint">Groq 免費金鑰申請：<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>。Gemini 免費金鑰申請：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
+        → 登入 Google 帳號 → Create API key。OpenAI 相容模式請在模型欄填模型名，並於下方填 API 位址。</p>
+      <label for="endpoint" id="endpointLabel" style="display:none">API 位址（OpenAI 相容）</label>
+      <input type="url" id="endpoint" style="display:none" placeholder="https://api.openai.com/v1/chat/completions">
+    </div>
+  </section>
+
   <!-- 熱門小說推薦 -->
   <section class="card" id="ranking">
     <h2>🔥 官方熱門小說推薦</h2>
@@ -188,29 +217,6 @@
   <!-- 步驟 3：翻譯設定與執行 -->
   <section class="card">
     <h2><span class="step">3</span>AI 翻譯</h2>
-    <div class="row">
-      <div class="grow">
-        <label for="engine">翻譯引擎</label>
-        <select id="engine">
-          <option value="gemini">Google Gemini API（推薦，有免費額度）</option>
-          <option value="groq">Groq API（免費額度大，推薦）</option>
-          <option value="openai">OpenAI 相容 API</option>
-          <option value="demo">範例模式（內建範例譯文，免金鑰）</option>
-        </select>
-      </div>
-      <div class="grow" id="modelWrap">
-        <label for="model">模型名稱</label>
-        <input type="text" id="model" value="gemini-3.5-flash-lite">
-      </div>
-    </div>
-    <div id="keyWrap">
-      <label for="apikey">API 金鑰（只存在你的瀏覽器，不會上傳到任何伺服器）</label>
-      <input type="password" id="apikey" placeholder="貼上你的 API 金鑰">
-      <p class="hint">Groq 免費金鑰申請：<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>。Gemini 免費金鑰申請：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
-        → 登入 Google 帳號 → Create API key。OpenAI 相容模式請在模型欄填模型名，並於下方填 API 位址。</p>
-      <label for="endpoint" id="endpointLabel" style="display:none">API 位址（OpenAI 相容）</label>
-      <input type="url" id="endpoint" style="display:none" placeholder="https://api.openai.com/v1/chat/completions">
-    </div>
     <div class="row" style="margin-top:14px">
       <button id="translateBtn">開始翻譯（全部）</button>
       <button id="batchBtn" class="ghost">只翻下一批（分次翻譯）</button>
@@ -1319,7 +1325,7 @@ async function loadRankPage(){
     const { list, total } = await fetchRankingApi(rankState.order, rankState.page, rankState.word);
     if(!list.length) throw new Error("empty");
     rankState.total = total;
-    if($("apiKey").value.trim() && $("engine").value !== "demo"){
+    if($("apikey").value.trim() && $("engine").value !== "demo"){
       try{
         const zhMap = await aiSuggest(list.map(n=>n.title));
         list.forEach(n=>{ if(zhMap[n.title]) n.zh = zhMap[n.title]; });
@@ -1354,7 +1360,7 @@ async function fillTitleZh(list){
   let changed = false;
   list.forEach(n=>{ if(!n.zh && cache[n.code]){ n.zh = cache[n.code]; changed = true; } });
   const missing = list.filter(n=>!n.zh);
-  if(missing.length && $("apiKey").value.trim() && $("engine").value !== "demo"){
+  if(missing.length && $("apikey").value.trim() && $("engine").value !== "demo"){
     try{
       const prompt = `把以下日文小說標題翻成繁體中文。去掉【】裡的宣傳字（如書籍化、アニメ化、発売中），只翻標題本體。只輸出 JSON 陣列：[{"ja":"原標題","zh":"中文標題"}]`;
       const engine = $("engine").value;
