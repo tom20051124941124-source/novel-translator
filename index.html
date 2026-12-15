@@ -90,6 +90,9 @@
       <span class="hint" id="charCount"></span>
     </div>
     <div class="status" id="fetchStatus"></div>
+    <p class="hint">抓取失敗時（網站阻擋跨網域存取）有兩個備案：① 打開小說頁面全選複製正文，貼到上方欄位；
+      ② 把這個書籤拖到瀏覽器書籤列：<a id="bookmarklet" href="#">📖 帶正文到翻譯器</a>，
+      之後在小說話數頁面點它，正文會自動帶進工具。</p>
   </section>
 
   <!-- 步驟 2：專有名詞對照表 -->
@@ -295,28 +298,43 @@ ${table}
 function refreshPrompt(){ $("promptPreview").textContent = buildPrompt(); }
 
 /* ---------- 取得原文：自動抓取 ---------- */
+function extractFromHtml(html){
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const el = doc.querySelector(".p-novel__body, #novel_honbun, .novel_view, article");
+  if(!el) throw new Error("找不到正文區塊");
+  const paras = [...el.querySelectorAll("p")].map(p=>p.textContent.trim()).filter(Boolean);
+  const text = (paras.length ? paras.join("\n\n") : el.textContent.trim());
+  if(text.length < 20) throw new Error("抓到的內容太短");
+  const title = (doc.querySelector(".p-novel__title, .novel_subtitle, title")||{}).textContent || "";
+  return { text, title: title.trim() };
+}
+function extractFromMarkdown(md){
+  // r.jina.ai 回傳的 Markdown：去掉表頭與導覽列，只留日文段落
+  let body = md.split(/Markdown Content:/).pop();
+  const lines = body.split("\n").map(l=>l.trim())
+    .filter(l => l && /[ぁ-んァ-ヶ]/.test(l))
+    .filter(l => !/^(https?:|\[|!\[|#|次へ|前へ|目次|ブックマーク|評価|感想|レビュー)/.test(l))
+    .map(l => l.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"));
+  const text = lines.join("\n\n");
+  if(text.length < 100) throw new Error("抓到的內容太短");
+  const title = (md.match(/^Title:\s*(.+)$/m)||[])[1] || "";
+  return { text, title: title.trim() };
+}
 async function fetchNovel(url){
-  // 純前端受 CORS 限制：先直連，失敗再依序嘗試公開代理
+  // 純前端受 CORS 限制：直連失敗後依序嘗試公開代理通道
+  const enc = encodeURIComponent(url);
   const attempts = [
-    url,
-    "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
-    "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url)
+    { u: url, parse: extractFromHtml },
+    { u: "https://r.jina.ai/" + url, parse: extractFromMarkdown },
+    { u: "https://api.allorigins.win/raw?url=" + enc, parse: extractFromHtml },
+    { u: "https://api.codetabs.com/v1/proxy?quest=" + enc, parse: extractFromHtml }
   ];
   let lastErr;
-  for(const u of attempts){
+  for(const {u, parse} of attempts){
     try{
       const r = await fetch(u);
       if(!r.ok) throw new Error("HTTP " + r.status);
-      const html = await r.text();
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      // 小説家になろう 的正文容器（新舊版面都涵蓋）
-      const el = doc.querySelector(".p-novel__body, #novel_honbun, .novel_view, article");
-      if(!el) throw new Error("找不到正文區塊");
-      const paras = [...el.querySelectorAll("p")].map(p=>p.textContent.trim()).filter(Boolean);
-      const text = (paras.length ? paras.join("\n\n") : el.textContent.trim());
-      if(text.length < 20) throw new Error("抓到的內容太短");
-      const title = (doc.querySelector(".p-novel__title, .novel_subtitle, title")||{}).textContent || "";
-      return { text, title: title.trim() };
+      return parse(await r.text());
     }catch(e){ lastErr = e; }
   }
   throw lastErr || new Error("抓取失敗");
@@ -782,12 +800,34 @@ $("batchBtn").onclick = async ()=>{
 renderNotes();
 
 
+
+/* ---------- 書籤小工具：從小說頁面帶正文進來 ---------- */
+(function setupBookmarklet(){
+  const toolUrl = location.href.split("#")[0];
+  const code = "javascript:(function(){var e=document.querySelector('.p-novel__body,#novel_honbun,.novel_view');"
+    + "if(!e){alert('找不到正文，請在小說話數頁面使用');return;}"
+    + "var ps=[].map.call(e.querySelectorAll('p'),function(p){return p.textContent.trim();}).filter(Boolean);"
+    + "var t=ps.length?ps.join('\\n\\n'):e.textContent.trim();"
+    + "window.open('" + toolUrl + "#import='+encodeURIComponent(t),'_blank');})();";
+  $("bookmarklet").href = code;
+  if(location.hash.startsWith("#import=")){
+    try{
+      const text = decodeURIComponent(location.hash.slice(8));
+      if(text){ $("source").value = text; updateCount(); saveDraft();
+        $("fetchStatus").textContent = `✅ 已從小說頁面帶入正文（共 ${text.length} 字），確認後即可翻譯。`;
+        $("fetchStatus").className = "status ok";
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    }catch(e){}
+  }
+})();
+
 /* ---------- 草稿自動保存：上次填的內容打開就還在 ---------- */
 const DRAFT_KEY = "nt_draft";
 function saveDraft(){
-  localStorage.setItem(DRAFT_KEY, JSON.stringify({
+  try{ localStorage.setItem(DRAFT_KEY, JSON.stringify({
     url: $("url").value, source: $("source").value, title: $("noteTitle").value
-  }));
+  })); }catch(e){}
 }
 ["url","source","noteTitle"].forEach(id => $(id).addEventListener("input", saveDraft));
 (function restoreDraft(){
